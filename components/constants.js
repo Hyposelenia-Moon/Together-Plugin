@@ -13,6 +13,16 @@ export const PLUGIN_DSC = "联机组队、生日与周年、群周报"
 /** 三条模块命令统一优先级：比 miao 低，不抢它的命令 */
 export const PRIORITY = 4000
 
+/**
+ * 更新别名的优先级（比三条模块命令更靠前）
+ *
+ * `#更新联机` 这条命令的竞争者是 Atlas-Plugin 的 `^#(.+)$` 兜底规则（默认 priority 10000）。
+ * 我们的模块命令是 4000，本来就跑在它前面；但更新是运维命令，一旦优先级被人为调到 Atlas
+ * 之后，症状是「发出去没反应」——消息被别的插件接住又不认识，比「抢了别人的命令」难查得多。
+ * 所以单独给 3000，与模块命令留出余量。
+ */
+export const UPDATE_PRIORITY = 3000
+
 /** 插件根目录（components/ 的上一层） */
 export const pluginRoot = path.resolve(import.meta.dirname, "..")
 
@@ -217,6 +227,22 @@ export const COMMANDS = [
     ready: true,
     reg: /^#周报开关$/,
     desc: "切换本群周报采集与发送",
+  },
+  {
+    key: "updateSelf",
+    cmd: "#更新联机",
+    app: "update",
+    who: "master",
+    out: "文本",
+    ready: true,
+    /**
+     * 三种写法都认（`#更新联机` 是本插件自己的简写，后两种是框架 `plugins/other/update.js`
+     * 原本就支持、但因为目录名对不上而一直静默放行的形式）。
+     *
+     * `$` 结尾是必须的：不锚定的话 `#更新Together-Plugin 随便什么` 也会被我们接走。
+     */
+    reg: /^#更新(?:联机|Together-Plugin|together-plugin)$/,
+    desc: "更新本插件，等价于 #更新Together-Plugin",
   },
 ]
 

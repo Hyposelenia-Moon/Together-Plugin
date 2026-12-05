@@ -1,3 +1,15 @@
+# 0.3.1
+
+更新简写：`#更新联机` 直接更新本插件，并保证不被别的插件的兜底规则接走。
+
+- 新增 `apps/update.js`（`TogetherUpdate`）：**只转发不实现**，git / 依赖安装 / 失败分类 / 自动重启全部复用框架 `plugins/other/update.js`
+- 新增 `modules/update/index.js`：`forwardUpdate()` 用 `Object.create(e)` 造影子事件，只把 `msg` 换成 `#更新Together-Plugin`，不改原事件
+- `#更新联机` 与 `#更新Together-Plugin` / `#更新together-plugin` 三种写法都认，且整串匹配（`#更新联机 强制` 不接，交回框架）
+- 新增 `UPDATE_PRIORITY = 3000`：排在 Atlas-Plugin 的 `^#(.+)$` 兜底（默认 10000）与三条模块命令（4000）之前，避免消息被接走却不认识
+- 本插件目录不是 git 仓库时回人话并给解法，不再像框架那样静默 `return false`
+- 新增回归 `update-alias`（9 项）：正则边界、转发串、优先级、影子事件不污染原事件、非仓库目录的报错文案
+- `resources/help/help-cfg.js`：帮助图新增「运维」分组
+
 # 0.3.0
 
 生日与周年模块开放：登记生日、入群周年、建群周年，当天自动发贺卡。

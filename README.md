@@ -2,7 +2,7 @@
 
 云崽（Yunzai-Bot / TRSS-Yunzai）插件：**联机组队 · 生日与周年 · 群周报**。
 
-当前版本 **0.3.0**：联机与生日模块全量开放，周报在 0.4.0 开放，命令入口已经挂上，命中未实现的功能会回一句「还没开放」。
+当前版本 **0.3.1**：联机与生日模块全量开放，周报在 0.4.0 开放，命令入口已经挂上，命中未实现的功能会回一句「还没开放」。
 
 ## 安装
 
@@ -57,6 +57,18 @@
 
 `#周报` 的正则已经就位，但业务在 0.4.0 才实现，现在命中会回「还没开放」。
 
+### 更新
+
+| 命令 | 权限 | 说明 |
+| --- | --- | --- |
+| `#更新联机` | master | 更新本插件，等价于 `#更新Together-Plugin` |
+
+只是框架更新命令的简写，**不额外实现一套更新逻辑**：`git pull`、`package.json` 变了才装依赖、失败分类提示、更新完自动重启，全部复用框架 `plugins/other/update.js`。
+
+- 三种写法都认：`#更新联机` / `#更新Together-Plugin` / `#更新together-plugin`，且必须整串匹配（`#更新联机 强制` 不接，交回框架处理）
+- 优先级 3000，排在 Atlas-Plugin 的 `^#(.+)$` 兜底（默认 10000）之前——否则消息会被它接走又不认识，表现成「发出去没反应」
+- 本插件目录不是 git 仓库时回一句人话，不会静默
+
 ## 配置
 
 - `defSet/config.yaml` —— 锅巴后台用的模板，**不要手改**（`${变量}` 占位符由面板替换）
@@ -82,10 +94,11 @@ data/report/<群号>.json      群周报（0.4.0）
 
 ```
 index.js                入口：生成配置 → 建数据目录 → 加载 apps/
-apps/                   命令入口（coop / birthday / report / help / admin）
+apps/                   命令入口（coop / birthday / report / help / admin / update）
 components/             配置、常量、渲染、字体、版本、日志、JSON 读写、群级开关
 modules/coop/           联机业务：状态机、数据读写、统计、列表图数据、文案
 modules/birthday/       生日业务：日子计算、数据读写、贺卡数据与立绘、文案
+modules/update/         更新转发：换插件名后交给框架，不实现更新
 defSet/config.yaml      锅巴配置模板
 guoba.support.js        锅巴接入入口 → guoba/
 resources/coop/         组队列表图模板

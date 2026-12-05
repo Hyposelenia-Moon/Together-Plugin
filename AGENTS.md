@@ -20,6 +20,8 @@
 
 三个业务模块（coop / birthday / report）互不 import，跨模块数据一律经 `apps/` 传。
 
+`modules/update/` 不是业务模块：它只把 `#更新联机` 转发给框架的 `plugins/other/update.js`，**不许自己实现 git / 重启**（否则会和框架的行为分叉，漏掉「远程地址错误 / 合并冲突 / `package.json` 变了才装依赖」这些分支）。
+
 ### `modules/coop/` 的文件分工（0.2.0 起）
 
 | 文件 | 职责 |
@@ -61,6 +63,14 @@
 - `ready: false` 的命令表示「入口已挂、业务未实现」，命中时回「还没开放」并 `return true`
 - **未命中一律 `return false`**，把命令让给别的插件；命中后不要 `return false`（那等于没处理）
 - `#组队结束` / `#组队解散` 必须排在 `#组队` 之前，否则会被 `^#组队(?:\s+(.+))?$` 吃掉
+
+### 更新别名（`#更新联机`）
+
+- 实现在 `apps/update.js` + `modules/update/index.js`，**只转发**：造影子事件把 `msg` 换成 `#更新Together-Plugin`，调框架 `update` 类的 `update()`
+- 用 `Object.create(e)` 造影子事件，**不要直接改 `e.msg`**：改了之后同一条消息后面的插件看到的也是新消息，等于篡改事件
+- 正则必须整串匹配（`/^#更新(?:联机|Together-Plugin|together-plugin)$/`）：不锚定会接走 `#更新联机 强制`，反而挡掉框架自己的强制更新
+- 优先级用 `UPDATE_PRIORITY = 3000`，**不能**跟模块命令共用 4000：Atlas-Plugin 有一条 `^#(.+)$` 兜底规则（默认 10000），排在它后面就会「发出去没反应」
+- 目录不是 git 仓库时抛 `ValidationError` 回人话（框架自己的 `getPlugin()` 查不到 `.git` 是静默 `return false`，用户看不到任何反馈）
 
 ## 配置
 

@@ -9,7 +9,7 @@ import "./env.mjs"
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { COMMANDS, MODULES, PLUGIN, PRIORITY, REG } from "../components/constants.js"
+import { COMMANDS, MODULES, PLUGIN, PRIORITY, REG, UPDATE_PRIORITY } from "../components/constants.js"
 import { createChecker, installFrameworkStubs, must, pluginRoot, same } from "./_helper.mjs"
 
 /** 桩必须在 import 插件代码之前装好（base.js 求值时就要抓 globalThis.plugin） */
@@ -20,10 +20,10 @@ const { check, finish } = createChecker("导入冒烟")
 const mod = await import(pathToFileURL(path.join(pluginRoot, "index.js")).href)
 const apps = mod.apps ?? {}
 
-check("index.js 导出 apps，且五个入口都在", () => {
+check("index.js 导出 apps，且六个入口都在", () => {
   const names = Object.keys(apps).sort()
   must(names.length > 0, "apps 是空的")
-  const expected = ["TogetherAdmin", "TogetherBirthday", "TogetherCoop", "TogetherHelp", "TogetherReport"]
+  const expected = ["TogetherAdmin", "TogetherBirthday", "TogetherCoop", "TogetherHelp", "TogetherReport", "TogetherUpdate"]
   const missing = expected.filter(n => !names.includes(n))
   must(missing.length === 0, `apps 里缺：${missing.join("、")}（实际：${names.join("、")}）`)
 })
@@ -34,7 +34,9 @@ check("每个 app 都是能被 new 出来的插件类（prototype 只读）", ()
     must(Object.getOwnPropertyDescriptor(AppClass, "prototype")?.writable === false, `${name}.prototype 不是只读属性，框架会跳过它`)
     const inst = new AppClass()
     must(inst.name === PLUGIN, `${name}.name 应为 ${PLUGIN}，实际 ${inst.name}`)
-    must(inst.priority === PRIORITY, `${name}.priority 应为 ${PRIORITY}，实际 ${inst.priority}`)
+    /** 更新别名单独用 UPDATE_PRIORITY，其余 app 统一 PRIORITY（见 constants.js 的注释） */
+    const want = name === "TogetherUpdate" ? UPDATE_PRIORITY : PRIORITY
+    must(inst.priority === want, `${name}.priority 应为 ${want}，实际 ${inst.priority}`)
     must(inst.event === "message", `${name}.event 应为 message，实际 ${inst.event}`)
     must(Array.isArray(inst.rule) && inst.rule.length > 0, `${name}.rule 不能为空`)
   }
@@ -51,7 +53,7 @@ check("每条 rule 的 reg 是正则、fnc 是类上真实存在的方法", () =
   }
 })
 
-check("五个 app 的 rule 合起来正好覆盖命令清单里的全部命令（不漏不重）", () => {
+check("六个 app 的 rule 合起来正好覆盖命令清单里的全部命令（不漏不重）", () => {
   const seen = []
   for (const AppClass of Object.values(apps)) {
     for (const rule of new AppClass().rule) {
@@ -70,7 +72,7 @@ check("命令清单里的 app 归属与真实挂载位置一致", () => {
   const where = {}
   for (const [name, AppClass] of Object.entries(apps)) for (const rule of new AppClass().rule) where[String(rule.reg)] = name
   const wrong = []
-  const expected = { coop: "TogetherCoop", birthday: "TogetherBirthday", report: "TogetherReport", help: "TogetherHelp", admin: "TogetherAdmin" }
+  const expected = { coop: "TogetherCoop", birthday: "TogetherBirthday", report: "TogetherReport", help: "TogetherHelp", admin: "TogetherAdmin", update: "TogetherUpdate" }
   for (const c of COMMANDS) {
     const actual = where[String(c.reg)]
     if (actual !== expected[c.app]) wrong.push(`${c.key} 挂在 ${actual}，清单说是 ${c.app}→${expected[c.app]}`)
@@ -104,6 +106,7 @@ check("每条 ready 命令的正则都能匹配自己的示例串", () => {
     founding: "#建群日 2024-01-01",
     reportShow: "#周报",
     reportSwitch: "#周报开关",
+    updateSelf: "#更新联机",
   }
   const failed = []
   for (const c of COMMANDS) {
@@ -134,6 +137,44 @@ check("三个模块都在 MODULES 里，且每个模块的开关命令都 ready"
     const c = COMMANDS.find(x => x.key === key)
     must(c?.ready, `${key} 应标记为 ready`)
   }
+})
+
+check("更新别名三种写法都认，且不越界吃别的命令", () => {
+  for (const msg of ["#更新联机", "#更新Together-Plugin", "#更新together-plugin"]) {
+    must(REG.updateSelf.test(msg), `更新别名应匹配「${msg}」`)
+  }
+  /** 不带 `$` 的话，带尾巴的消息会被我们接走，框架那边反而认不出插件名 */
+  for (const msg of ["#更新联机 强制", "#更新Together-Plugin 多余", "#更新", "#更新日志"]) {
+    must(!REG.updateSelf.test(msg), `更新别名不该匹配「${msg}」`)
+  }
+})
+
+check("更新别名排在 Atlas 的 ^#(.+)$ 兜底之前（priority 越小越先跑）", () => {
+  /**
+   * Atlas-Plugin 的 `apps/atlas.js` 有一条 `^#(.+)$` 兜底规则（默认 priority 10000），
+   * 更新命令必须先命中，否则会被它接走又不认识，表现为「发出去没反应」。
+   */
+  const atlasPriority = 10000
+  must(UPDATE_PRIORITY < atlasPriority, `UPDATE_PRIORITY（${UPDATE_PRIORITY}）应小于 Atlas 的 ${atlasPriority}`)
+  must(UPDATE_PRIORITY < PRIORITY, `更新别名（${UPDATE_PRIORITY}）应比模块命令（${PRIORITY}）更靠前`)
+  const inst = new apps.TogetherUpdate()
+  must(inst.priority === UPDATE_PRIORITY, `TogetherUpdate.priority 应为 ${UPDATE_PRIORITY}，实际 ${inst.priority}`)
+  /** 权限必须是 master：更新会动文件并触发重启 */
+  must(inst.rule[0].permission === "master", "更新别名必须是 master 权限")
+})
+
+await check("本插件目录不是 git 仓库时，更新命令给人话而不是静默", async () => {
+  /**
+   * 本机 `plugins/Together-Plugin` 确实不是 git 仓库（开发目录另有 .git），
+   * 所以这条在真机上会真的走到；桩里没有框架更新模块，但这里先被 `.git` 检查拦住。
+   */
+  const inst = new apps.TogetherUpdate()
+  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#更新联机", reply: () => {} }
+  sent.length = 0
+  const out = await inst.updateSelf()
+  must(out !== false, "更新命令不该 return false（那会把命令让给别的插件）")
+  must(sent.length === 1, `应回一条消息，实际 ${sent.length} 条`)
+  must(/不是 git 仓库|找不到框架的更新模块|加载框架更新模块失败/.test(String(sent[0])), `应回人话提示，实际：${sent[0]}`)
 })
 
 await check("未实现的命令会被拒绝而不是静默放行（不能 return false）", async () => {
