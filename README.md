@@ -103,8 +103,8 @@ apps/                   命令入口（coop / birthday / report / help / admin /
 components/             配置、常量、渲染、字体、版本、日志、JSON 读写、群级开关
 modules/coop/           联机业务：状态机、数据读写、统计、列表图数据、文案
 modules/birthday/       生日业务：日子计算、数据读写、贺卡数据与立绘、文案
-modules/update/         更新转发：换插件名后交给框架，不实现更新
 modules/report/         周报业务：采集与汇总、数据读写、高能片段、周报图数据、文案
+modules/update/         更新转发：换插件名后交给框架，不实现更新
 defSet/config.yaml      锅巴配置模板
 guoba.support.js        锅巴接入入口 → guoba/
 resources/coop/         组队列表图模板
@@ -112,8 +112,23 @@ resources/birthday/     生日贺卡模板
 resources/report/       群周报模板
 resources/common/       兜底样式（miao 不在场时才用）
 resources/help/         帮助图模板与文案（命令清单的唯一来源在 components/constants.js）
+docs/                   设计文档与 8 册专题文档，入口是 docs/设计文档.md
 test/                   回归套件，见 test/README.md
+.github/workflows/      CI（push / PR 跑全量套件）
 ```
+
+## 文档
+
+| 想知道 | 去哪 |
+|---|---|
+| 为什么这么设计（决策 D1–D11） | [docs/设计文档.md](docs/设计文档.md) |
+| 目录、分层、渲染链路 | [docs/架构.md](docs/架构.md) |
+| 有哪些命令、正则怎么写的 | [docs/功能与命令.md](docs/功能与命令.md) |
+| 联机 / 生日 / 周报各自的口径 | [docs/模块-联机.md](docs/模块-联机.md) · [docs/模块-生日与周年.md](docs/模块-生日与周年.md) · [docs/模块-周报.md](docs/模块-周报.md) |
+| 出图风格与模板规范 | [docs/模块-出图与风格.md](docs/模块-出图与风格.md) |
+| 配置项与锅巴面板 | [docs/配置与锅巴.md](docs/配置与锅巴.md) |
+| 还没做什么 | [docs/待办与规划.md](docs/待办与规划.md) |
+| 维护者约束 | [AGENTS.md](AGENTS.md) |
 
 ## 测试
 
