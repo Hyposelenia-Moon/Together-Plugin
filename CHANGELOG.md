@@ -10,6 +10,7 @@
 - 修 `modules/birthday/view.js` 的立绘缓存不认 `miaoDir`：不同资源根共用一份池子会让测试互相污染；`cardData` / `foundingCardData` 补上 `miaoDir` 透传
 - `gameNameOf` 的 miao 加载器改为可注入（`loadPlayer`）：部署目录旁边就是真实 miao，直接 `import` 会持有句柄导致进程不退出、套件超时被杀
 - 新增 `.github/workflows/ci.yml`（CI v7）：push / PR 跑全量套件，Node 24 + `TZ=Asia/Shanghai`；缺前置的套件跳过而非失败，跳过数写进 Step Summary
+- 修 CI 首次运行失败：`yaml` / `art-template` 在云端没有 bot 根可借，7 个套件在 import 阶段 `ERR_MODULE_NOT_FOUND` 秒失败。新增「安装测试依赖」一步（`npm install --no-save`，不写 `package.json`、不生成锁文件）
 - 设计文档 §14 删掉重复的 `smoke-imports` 行，`bindings` / `illustration` 两行扩写成完整覆盖描述
 
 # 0.4.0

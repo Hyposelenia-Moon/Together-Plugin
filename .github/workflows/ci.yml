@@ -40,9 +40,20 @@ jobs:
         with:
           node-version: "24"
 
-      # 本插件**没有运行时依赖**（只用框架已有的 yaml / art-template / puppeteer），
-      # package.json 里也没有 dependencies，所以这里不装包。
-      # 仓库约定：插件目录不提交锁文件，依赖由 bot 根的工作区统一管理。
+      # 本插件在 bot 里跑时**不装任何包**：`yaml` / `art-template` / `puppeteer` 都由
+      # bot 根的 node_modules 提供。但源码里有 4 处直接 import：
+      #   components/config.js、guoba/index.js、test/config.test.mjs   → yaml
+      #   test/render-template.test.mjs                                → art-template
+      # 本地之所以能跑，是因为插件目录下有两条指向 bot 根的 Junction；
+      # CI 上没有 bot 根，不装就会 ERR_MODULE_NOT_FOUND（7 个套件秒失败）。
+      #
+      # `--no-save` 是刻意的：仓库约定插件目录不提交锁文件，package.json 也不声明
+      # dependencies（依赖由 bot 根的工作区统一管理）。用 `--no-save` 装完
+      # `git status` 仍是干净的，也不会生成 package-lock.json。
+      # 版本对齐本机框架实际值（yaml 2.9.1 / art-template 4.13.2），不锁死补丁号。
+      - name: 安装测试依赖
+        run: npm install --no-save --no-audit --no-fund "yaml@^2.9.1" "art-template@^4.13.2"
+
       - name: 全量回归套件
         shell: bash
         run: |
