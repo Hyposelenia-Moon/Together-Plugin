@@ -1,3 +1,15 @@
+# 0.3.2
+
+帮助命令合并成一条：`#组队帮助` / `#生日帮助` → `#联机帮助`。
+
+- `components/constants.js`：`coopHelp` + `birthdayHelp` 两条合并为 `helpSelf`（`#联机帮助`，`app: "help"`）
+- `apps/help.js`：rule 只剩一条，`replyHelp(page)` 改为 `helpSelf()`
+- `resources/help/help-cfg.js`：`helpData()` / `helpText()` 去掉 `page` 参数；页头不再有副标题
+- `resources/help/help.html`：删掉 `.head-box .label` 副标题块
+- 引导文案跟着改：联机列表图页脚与生日贺卡页脚的「#组队帮助 / #生日帮助」→「#联机帮助」
+- 测试：`smoke-imports` 的示例串与帮助回退用例改用 `#联机帮助`；`render-template` 的「两页副标题不同」换成「单页包含全部四组」
+- `#组队帮助` / `#生日帮助` **不再保留别名**，发出去会落到别的插件（或没有响应）
+
 # 0.3.1
 
 更新简写：`#更新联机` 直接更新本插件，并保证不被别的插件的兜底规则接走。

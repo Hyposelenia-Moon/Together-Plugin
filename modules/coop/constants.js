@@ -9,7 +9,7 @@
 export const EMPTY_BOARD_TIP = "这个群还没有队伍，发 #组队 周本 开第一车~"
 
 /** 列表图底部提示 */
-export const BOARD_TIP = "发 #组队 <目标> 开车 · #组队帮助 查看全部"
+export const BOARD_TIP = "发 #组队 <目标> 开车 · #联机帮助 查看全部"
 
 /** 群级锁超时（§5.5 / §13） */
 export const LOCK_TIMEOUT_TEXT = "操作太频繁，请稍后再试~"

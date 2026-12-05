@@ -98,9 +98,8 @@ check("每条 ready 命令的正则都能匹配自己的示例串", () => {
     coopBoard: "#组队 周本",
     coopJoin: "#上车",
     coopLeave: "#下车 1",
-    coopHelp: "#组队帮助",
+    helpSelf: "#联机帮助",
     coopSwitch: "#组队开关",
-    birthdayHelp: "#生日帮助",
     birthdaySwitch: "#生日开关",
     birthdayList: "#生日 12-04",
     founding: "#建群日 2024-01-01",
@@ -117,8 +116,8 @@ check("每条 ready 命令的正则都能匹配自己的示例串", () => {
   must(failed.length === 0, failed.join("；"))
 })
 
-check("#组队 不会误吃 #组队结束 / #组队解散 / #组队帮助 / #组队开关", () => {
-  for (const msg of ["#组队结束", "#组队解散 1", "#组队帮助", "#组队开关"]) {
+check("#组队 不会误吃 #组队结束 / #组队解散 / #组队开关", () => {
+  for (const msg of ["#组队结束", "#组队解散 1", "#组队开关"]) {
     must(!REG.coopBoard.test(msg), `#组队 的正则不该匹配「${msg}」`)
   }
   must(REG.coopBoard.test("#组队"), "#组队 应匹配不带参数的形式")
@@ -205,12 +204,12 @@ await check("模块开关关掉后命令放行给别的插件（return false）"
 
 await check("帮助 app 在渲染失败时回退成文本而不是一声不响", async () => {
   const inst = new apps.TogetherHelp()
-  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#组队帮助", reply: () => {} }
+  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#联机帮助", reply: () => {} }
   /** 桩里没有 renderImg / runtime.render，渲染必失败，正好验降级 */
   sent.length = 0
-  const out = await inst.coopHelp()
+  const out = await inst.helpSelf()
   must(sent.length >= 1, "渲染失败时应回退成文本")
-  must(/组队帮助|联机/.test(String(sent[0])), `回退文本里应含命令说明，实际：${sent[0]}`)
+  must(/联机帮助|联机/.test(String(sent[0])), `回退文本里应含命令说明，实际：${sent[0]}`)
   /** 设计文档 D7：只有真发图才 return true，回退文本时返回 false（不拦后面的插件） */
   must(out === false, `回退文本时应 return false，实际 ${out}`)
 })
@@ -223,13 +222,13 @@ await check("渲染成功时只发图、且 return true（不再多发一条文�
     group_id: "100000001",
     user_id: "200000002",
     self_id: "300000003",
-    msg: "#组队帮助",
+    msg: "#联机帮助",
     /** 桩一个能出图的 runtime，模拟 TRSS 的 retType: "base64" 路径 */
     runtime: { render: async () => img },
     reply: () => {},
   }
   sent.length = 0
-  const out = await inst.coopHelp()
+  const out = await inst.helpSelf()
   must(out === true, `出图成功应 return true，实际 ${out}`)
   must(sent.length === 1, `应只发一条，实际 ${sent.length} 条`)
   must(Array.isArray(sent[0]) && sent[0][0]?.type === "image", `发的应是图片段，实际 ${JSON.stringify(sent[0])}`)
@@ -248,7 +247,7 @@ await check("resources/help/help-cfg.js 能单独 import（帮助文案不依赖
   const help = await import(pathToFileURL(path.join(pluginRoot, "resources", "help", "help-cfg.js")).href)
   must(typeof help.helpData === "function", "缺 helpData")
   must(typeof help.helpText === "function", "缺 helpText")
-  const data = help.helpData("coop")
+  const data = help.helpData()
   must(Array.isArray(data.helpGroups) && data.helpGroups.length > 0, "helpData 的分组是空的")
 })
 

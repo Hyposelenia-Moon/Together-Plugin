@@ -11,6 +11,7 @@ import fs from "node:fs"
 import path from "node:path"
 import template from "art-template"
 import { TPL, commonData, hasTpl, scaleAttr, templateData, tplFile } from "../components/render.js"
+import { COMMANDS } from "../components/constants.js"
 import { boardData } from "../modules/coop/view.js"
 import { cardData } from "../modules/birthday/view.js"
 import { helpData, helpText } from "../resources/help/help-cfg.js"
@@ -73,7 +74,7 @@ const BIRTHDAY_SAMPLE = {
 
 /** 模板 → 数据（新增模板时这里也要加一行，否则下面的遍历会漏掉它） */
 const DATA = {
-  "help/help": () => helpData("coop"),
+  "help/help": () => helpData(),
   "coop/board": () => boardData(BOARD_SAMPLE, { groupName: "测试群", bindings: BOARD_BINDINGS, now: 1_800_000_000_000 }),
   "birthday/card": () => cardData(BIRTHDAY_SAMPLE),
 }
@@ -158,7 +159,7 @@ check("模板能编译并渲染出 HTML", () => {
 
 check("帮助图渲染结果里有每条 ready 命令与页脚", () => {
   const html = renderText(TPL.help)
-  const data = helpData("coop")
+  const data = helpData()
   const all = data.helpGroups.flatMap(g => g.list)
   must(all.length > 0, "帮助数据里一条命令都没有")
   for (const item of all) must(html.includes(item.title), `帮助图里没有命令 ${item.title}`)
@@ -167,7 +168,7 @@ check("帮助图渲染结果里有每条 ready 命令与页脚", () => {
 })
 
 check("帮助图只列本版本已实现的命令（不许宣传还没做的）", () => {
-  const data = helpData("coop")
+  const data = helpData()
   const titles = data.helpGroups.flatMap(g => g.list).map(i => i.title)
   const pending = ["#周报"]
   const leaked = pending.filter(t => titles.includes(t))
@@ -200,16 +201,42 @@ check("联机列表图空群时给引导语而不是空白", () => {
 })
 
 check("帮助文本回退包含同样的命令（图挂了也得看得到）", () => {
-  const text = helpText("coop")
-  const data = helpData("coop")
+  const text = helpText()
+  const data = helpData()
   for (const item of data.helpGroups.flatMap(g => g.list)) must(text.includes(item.title), `文本回退里没有 ${item.title}`)
   must(text.split("\n").length > 5, "文本回退太短")
 })
 
-check("生日页与联机页的页头文案不同（否则两页长得一模一样）", () => {
-  const coop = helpData("coop")
-  const birthday = helpData("birthday")
-  must(coop.subTitle !== birthday.subTitle, "两页的副标题应不同")
+check("帮助图只有一页，且包含全部四个分组（联机 / 生日 / 周报 / 帮助与运维）", () => {
+  const data = helpData()
+  must(!("subTitle" in data), "合并成一页后不该再有副标题")
+  const groups = data.helpGroups.map(g => g.group)
+  for (const title of ["联机", "生日与周年", "群周报", "帮助与运维"]) {
+    must(groups.includes(title), `帮助图缺少「${title}」分组，实际：${groups.join("、")}`)
+  }
+  /** 帮助命令本身只应有一条，别又拆成两页 */
+  const helps = COMMANDS.filter(c => c.app === "help")
+  must(helps.length === 1, `帮助命令应只有一条，实际 ${helps.length} 条`)
+  must(helps[0].cmd === "#联机帮助", `帮助命令应为 #联机帮助，实际 ${helps[0].cmd}`)
+})
+
+check("每条命令都落在正确的帮助分组里（没被兜底规则吞掉）", () => {
+  /**
+   * `moduleOf()` 最后一行是 `return "report"` 兜底 —— 新加命令忘了分类，
+   * 就会被静默算进「群周报」，截图上看是分组错位。这里逐条钉住。
+   */
+  const where = {}
+  for (const g of helpData().helpGroups) for (const item of g.list) where[item.title] = g.group
+  const expect = {
+    "#联机帮助": "帮助与运维",
+    "#更新联机": "帮助与运维",
+    "#周报开关": "群周报",
+    "#生日开关": "生日与周年",
+    "#组队开关": "联机",
+  }
+  for (const [title, group] of Object.entries(expect)) {
+    must(where[title] === group, `「${title}」应在「${group}」分组，实际在「${where[title] ?? "（缺失）"}」`)
+  }
 })
 
 check("公共兜底样式（base.css）具备基本可读性", () => {

@@ -6,12 +6,12 @@
  */
 import { COMMANDS, PLUGIN_TITLE } from "../../components/constants.js"
 
-/** 帮助图分四组：三个业务模块 + 运维（更新） */
+/** 帮助图分四组：三个业务模块 + 帮助与运维 */
 const GROUPS = [
   { module: "coop", title: "联机" },
   { module: "birthday", title: "生日与周年" },
   { module: "report", title: "群周报" },
-  { module: "update", title: "运维" },
+  { module: "meta", title: "帮助与运维" },
 ]
 
 /**
@@ -23,16 +23,17 @@ const GROUPS = [
 const moduleOf = cmd => {
   if (cmd.key.startsWith("coop")) return "coop"
   if (cmd.key.startsWith("birthday") || cmd.key === "founding") return "birthday"
-  if (cmd.key.startsWith("update")) return "update"
+  /** 帮助与更新都是「命令之外」的命令，合成一组放最后 */
+  if (cmd.key === "helpSelf" || cmd.key.startsWith("update")) return "meta"
   return "report"
 }
 
 /**
  * 帮助页数据
  *
- * @param page "coop" / "birthday" —— 页头文案不同，命令清单都是全量（只列 ready 的）
+ * 只有一页：命令清单是全量（只列 ready 的），所以不需要按模块分页。
  */
-export function helpData(page = "coop") {
+export function helpData() {
   /** 每行几列：照 miao 帮助页的三列（`resources/help/index.css` 的 `.help-table .td`） */
   const colCount = 3
 
@@ -63,7 +64,6 @@ export function helpData(page = "coop") {
 
   return {
     title: PLUGIN_TITLE,
-    subTitle: page === "birthday" ? "生日与周年" : "联机组队",
     colCount,
     helpGroups,
     note: [
@@ -72,15 +72,13 @@ export function helpData(page = "coop") {
     ]
       .filter(Boolean)
       .join(""),
-    page,
   }
 }
 
 /** 帮助图的纯文本回退（图挂了也得能看到命令） */
-export function helpText(page = "coop") {
-  const data = helpData(page)
+export function helpText() {
+  const data = helpData()
   const lines = [data.title]
-  if (data.subTitle) lines.push(data.subTitle)
   for (const g of data.helpGroups) {
     lines.push("", `【${g.group}】`)
     for (const item of g.list) lines.push(`· ${item.title}${item.desc ? ` — ${item.desc}` : ""}`)

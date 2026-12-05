@@ -9,7 +9,7 @@
 export const EMPTY_LIST_TIP = "本群还没有登记生日，发 #生日 3-14 试试~"
 
 /** 列表底部提示 */
-export const LIST_TIP = "发 #生日 3-14 登记你的生日 · #生日帮助 查看全部"
+export const LIST_TIP = "发 #生日 3-14 登记你的生日 · #联机帮助 查看全部"
 
 /** 群级锁超时（§5.5 / §13） */
 export const LOCK_TIMEOUT_TEXT = "操作太频繁，请稍后再试~"
@@ -19,7 +19,7 @@ export const LOCK_TIMEOUT_TEXT = "操作太频繁，请稍后再试~"
  *
  * 不写插件名 —— 页脚 `copyright` 已经有了，重复一遍只是噪音。
  */
-export const CARD_TIP = "立绘为随机祝福角色，不代表本人 · #生日帮助 查看全部"
+export const CARD_TIP = "立绘为随机祝福角色，不代表本人 · #联机帮助 查看全部"
 
 /** 三类日子的键，与数据里的 `type` 一一对应（§9.1） */
 export const DAY_TYPES = {
