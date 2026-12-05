@@ -207,11 +207,11 @@ check("帮助文本回退包含同样的命令（图挂了也得看得到）", (
   must(text.split("\n").length > 5, "文本回退太短")
 })
 
-check("帮助图只有一页，且包含全部四个分组（联机 / 生日 / 周报 / 帮助与运维）", () => {
+check("帮助图只有一页，且包含全部四个分组（联机 / 生日 / 周报 / 帮助）", () => {
   const data = helpData()
   must(!("subTitle" in data), "合并成一页后不该再有副标题")
   const groups = data.helpGroups.map(g => g.group)
-  for (const title of ["联机", "生日与周年", "群周报", "帮助与运维"]) {
+  for (const title of ["联机", "生日与周年", "群周报", "帮助"]) {
     must(groups.includes(title), `帮助图缺少「${title}」分组，实际：${groups.join("、")}`)
   }
   /** 帮助命令本身只应有一条，别又拆成两页 */
@@ -228,8 +228,7 @@ check("每条命令都落在正确的帮助分组里（没被兜底规则吞掉�
   const where = {}
   for (const g of helpData().helpGroups) for (const item of g.list) where[item.title] = g.group
   const expect = {
-    "#联机帮助": "帮助与运维",
-    "#更新联机": "帮助与运维",
+    "#联机帮助": "帮助",
     "#周报开关": "群周报",
     "#生日开关": "生日与周年",
     "#组队开关": "联机",

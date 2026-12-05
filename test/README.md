@@ -11,7 +11,7 @@ pnpm test                      # 等价于 node test/run.mjs
 
 单套超时默认 120 秒，可用 `TOGETHER_TEST_TIMEOUT_MS` 调；超时按**失败**计并杀掉整棵进程树。
 
-## 当前套件（0.3.2）
+## 当前套件（0.3.3）
 
 | 套件 | 验什么 |
 | --- | --- |
@@ -19,8 +19,7 @@ pnpm test                      # 等价于 node test/run.mjs
 | `guoba-schema.test.mjs` | 锅巴面板：schema 字段与 `CONFIG_FIELDS` 一一对应、分组头在最前、数值 min/max 与 `FIELD_RANGES` 一致；`getConfigData` / `setConfigData` 的读写与**保存失败时一个字节都不写** |
 | `render-template.test.mjs` | 模板：`TPL` 里的模板都存在、能编译能渲染、没有 4.x 不认的 `{{* *}}` 注释、帮助图里只出现已实现命令、列表图能出队伍与成员、空群给引导语、贺卡三套分支、`base.css` 兜底样式存在且 `style.css` 已删除 |
 | `ui-baseline.test.mjs` | UI 基线：从 miao 的 `common.css` 读出版心 600px、`.head-box .title` 36px、`.cont` 圆角与 `card-bg.png`、金 `#d3bc8e`、`.copyright` 14px、三族字体、hydro 底图，与本插件模板比对；miao 改版这里先红 |
-| `smoke-imports.test.mjs` | 入口：`index.js` 导出的六个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、更新别名排在 Atlas 兜底之前、未实现的命令回「还没开放」而不是 `return false`、出图成功 `return true` / 回退文本 `return false`、task 的 `fnc` 是函数 |
-| `update-alias.test.mjs` | 更新别名：`#更新联机` 的正则边界（不越界吃 `#更新联机 强制`）、转发串是插件目录名、优先级 3000 排在 Atlas 兜底（10000）之前、影子事件只换 `msg` 不污染原事件、目录不是 git 仓库时抛人话而不是静默 |
+| `smoke-imports.test.mjs` | 入口：`index.js` 导出的五个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、未实现的命令回「还没开放」而不是 `return false`、出图成功 `return true` / 回退文本 `return false`、task 的 `fnc` 是函数 |
 | `coop-time.test.mjs` | 时间解析：三种写法、跨天跨月跨年、`02-29` 平年顺延、超 `scheduleMaxDays` 拒绝、非法输入一律报错不猜、目标里的数字与冒号不误切 |
 | `coop-state.test.mjs` | 状态机：建队与上限、一人一队、满员、上下车、队长顺延、自动解散、收车 / 解散 / 到期、提前提醒不重发、重启自愈的 30 分钟窗口 |
 | `coop-stats.test.mjs` | 统计：`done` 才计、`expired` 与解散不计、`goals` 只留前 5、`lastPlayAt` 取最大、`recent` 截断到 20 条 |
