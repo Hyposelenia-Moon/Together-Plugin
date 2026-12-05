@@ -49,6 +49,27 @@
 
 `apps/birthday.js` 同样只做参数与异常处理，另外**负责跨模块取数**：它 import `modules/coop` 的 `playsOf` / `readCoop`，把「一起玩过 N 次」经 `sweep({ playsOf })` 注入 —— 生日模块自己永远不 import 联机模块。
 
+### `modules/report/` 的文件分工（0.4.0 起）
+
+| 文件 | 职责 |
+| --- | --- |
+| `state.js` | 采集与汇总，**纯函数**：`recordMessage` / `settleMinute` / `aggregate` / `rollWeek`，`now` 由调用方注入，不碰 IO |
+| `store.js` | 群级读写：`readReport` / `writeReport` / `writeMany` / `listGroups`，**不加锁**（见下） |
+| `highlight.js` | 高能片段：候选排序、`fetchText` 注入、清理与截断，自己不发请求 |
+| `view.js` | 周报图数据：四格数字、活跃榜、24 小时柱、环比文案 |
+| `text.js` | 同源文本回退 |
+| `constants.js` | 固定文案（`QUIET_TIP` / `HIGHLIGHT_LOST` / `WEEKLY_TIP`） |
+| `index.js` | 业务编排：`onMessage` / `flush` / `sweep` / `show`，唯一会 `throw ValidationError` 的一层 |
+
+`apps/report.js` 是三模块里**唯一常驻监听**的 app：`init()` 里挂 `Bot.on("message.group")`，并 `this.addCleanup()` 注销。
+
+## 周报采集的四条硬约束
+
+1. **监听必须在 `apps/report.js` 的 `init()` 里挂，不能放 `index.js`**：`index.js` 每次热重载都会重新 import，监听器会重复注册、计数翻倍。框架 `lib/plugins/loader.js` 的 `disposeInitializers` 会调 `init()` 里 `addCleanup` 注册的回调，这是唯一的正规注销点。
+2. **不起 `setInterval`**：热重载时定时器不会自己清掉。用两条 cron 代替（`0 * * * * *` 落盘、`0 0 * * * *` 结算），框架统一管。
+3. **周报 store 不加锁**：采集在内存里累加，落盘是单进程单线程的同步写，不需要 `withLock`。加锁反而会在每分钟一次的 flush 上制造排队。
+4. **原文绝不落库**：`current.msgs` 只存 `{id, qq, at, len, replies}`。高能片段的正文只在生成图时临时 `get_msg` 取回、截断 24 字、用完即弃，**不写日志**。
+
 ### 日期口径（`components/time.js` + `modules/birthday/state.js`）
 
 - 一律按 Asia/Shanghai（显式 `+08:00` 偏移），只存月日不存日期对象
@@ -102,6 +123,7 @@
 ## 定时任务
 
 - `apps/coop.js` 挂每分钟的 `sweep`（到期收队 + 到点提醒）；`apps/birthday.js` 挂每小时整点的 `sweep`（只在 `notifyHour` 那个整点真干活）
+- `apps/report.js` 挂两条：`0 * * * * *` 落盘（`reportFlush`）与 `0 0 * * * *` 结算 + 到点发送（`reportSweep`）
 - cron 六段（秒在最前）
 - 框架 `loader.js:570` 是 `await i.fnc()` **直接调用**：task 的 `fnc` **必须是函数**（`this.xxx.bind(this)`），写成方法名字符串会在真机抛 `i.fnc is not a function`。rule 的 `fnc` 才是字符串
 - task 只能在 `super()` 之后赋值（构造参数里还拿不到 `this`）

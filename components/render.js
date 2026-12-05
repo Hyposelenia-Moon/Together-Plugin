@@ -27,6 +27,7 @@ export const TPL = {
   help: "help/help",
   coop: "coop/board",
   birthday: "birthday/card",
+  report: "report/weekly",
 }
 
 /** 模板文件是否存在（测试与降级判断用，不触发渲染） */

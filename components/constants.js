@@ -78,6 +78,8 @@ export const TPL_SCALE = {
   coop: 1.4,
   /** 贺卡版心 750px、左立绘右信息，比列表图稀一点，取与 miao 面板页同档的 1.4 */
   birthday: 1.4,
+  /** 周报版心 750px，内容比贺卡密（四格数字 + 榜 + 24 根柱 + 片段），取 1.4 */
+  report: 1.4,
 }
 
 /**
@@ -204,7 +206,7 @@ export const COMMANDS = [
     app: "report",
     who: "所有人",
     out: "图",
-    ready: false,
+    ready: true,
     reg: /^#周报$/,
     desc: "最近一个完整周的群周报",
   },

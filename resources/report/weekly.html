@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{title}}</title>
+  {{if miaoReady}}
+  <link rel="preload" href="{{fontBody}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontNumber}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontDisplay}}" as="font" type="font/woff" crossorigin />
+  {{/if}}
+  <link rel="stylesheet" type="text/css" href="{{cssHref}}" />
+  <style>
+    /* 周报版心 750px（§10.1），与贺卡同宽 */
+    body {
+      width: 750px;
+      background-color: #0d1117;
+    }
+    .container {
+      width: 750px;
+      padding-bottom: 0;
+    }
+    .cont {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .cont-title {
+      border-left: 4px solid #d3bc8e;
+    }
+    .head-box .label span {
+      color: #d3bc8e;
+    }
+
+    /* ---- 四格数字 ---- */
+    .stat-grid {
+      display: flex;
+      background: rgba(0, 0, 0, 0.5);
+    }
+    .stat-cell {
+      flex: 1 1 25%;
+      padding: 16px 8px 14px;
+      text-align: center;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .stat-cell:last-child {
+      border-right: none;
+    }
+    .stat-cell .value {
+      font-family: {{fontNumber}};
+      font-size: 30px;
+      line-height: 1.1;
+      color: #d3bc8e;
+      text-shadow: 0 0 1px #000, 1px 1px 3px rgba(0, 0, 0, 0.9);
+    }
+    .stat-cell .label {
+      margin-top: 4px;
+      font-size: 13px;
+      color: #aaa;
+    }
+    .stat-line {
+      display: flex;
+      gap: 16px;
+      padding: 8px 20px 10px;
+      font-size: 14px;
+      color: #eee;
+      background: rgba(0, 0, 0, 0.4);
+    }
+    .stat-line .delta {
+      color: #90e800;
+    }
+    .stat-line .peak {
+      margin-left: auto;
+      color: #aaa;
+    }
+
+    /* ---- 活跃榜 ---- */
+    .rank-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 18px;
+    }
+    .rank-row:nth-child(even) {
+      background: rgba(0, 0, 0, 0.4);
+    }
+    .rank-row:nth-child(odd) {
+      background: rgba(50, 50, 50, 0.4);
+    }
+    .rank-row .no {
+      flex: none;
+      width: 22px;
+      font-family: {{fontNumber}};
+      font-size: 16px;
+      color: #d3bc8e;
+      text-align: center;
+    }
+    .rank-face {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 1px 1px 3px 0 #000;
+      background-color: rgba(211, 188, 142, 0.25);
+      background-size: cover;
+      background-position: center;
+      color: #d3bc8e;
+      font-size: 15px;
+      line-height: 30px;
+      text-align: center;
+      flex: none;
+    }
+    /* 首字兜底：中文在 34px 圆里要重排行高才居中 */
+    .rank-face.initial {
+      line-height: 32px;
+    }
+    .rank-row .nick {
+      flex: 1;
+      min-width: 0;
+      font-size: 16px;
+      color: #fff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rank-row .count {
+      flex: none;
+      font-size: 14px;
+      color: #d3bc8e;
+    }
+    .rank-row .chars {
+      flex: none;
+      font-size: 13px;
+      color: #aaa;
+    }
+
+    /* ---- 活跃时段：24 根柱，宽度均分，不引图表库 ---- */
+    .hours {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 96px;
+      padding: 12px 18px 6px;
+      background: rgba(0, 0, 0, 0.5);
+    }
+    .hours .bar {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+    }
+    .hours .bar .fill {
+      width: 100%;
+      background: linear-gradient(rgba(211, 188, 142, 0.95), rgba(211, 188, 142, 0.35));
+      border-radius: 2px 2px 0 0;
+    }
+    .hours .bar.empty .fill {
+      background: rgba(255, 255, 255, 0.08);
+      height: 2px !important;
+    }
+    .hour-axis {
+      display: flex;
+      gap: 3px;
+      padding: 0 18px 10px;
+      background: rgba(0, 0, 0, 0.5);
+    }
+    .hour-axis .tick {
+      flex: 1 1 0;
+      min-width: 0;
+      font-size: 11px;
+      color: #888;
+      text-align: center;
+    }
+
+    /* ---- 高能片段 ---- */
+    .highlight {
+      padding: 10px 18px 12px;
+      background: rgba(0, 0, 0, 0.5);
+    }
+    .highlight-row {
+      padding: 7px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
+    }
+    .highlight-row:last-child {
+      border-bottom: none;
+    }
+    .highlight-row .quote {
+      font-size: 16px;
+      line-height: 1.5;
+      color: #fff;
+    }
+    .highlight-row .quote.lost {
+      color: #888;
+    }
+    .highlight-row .meta {
+      margin-top: 3px;
+      font-size: 13px;
+      color: #aaa;
+    }
+    .highlight-row .meta .who {
+      color: #d3bc8e;
+    }
+
+    /* ---- 本周日子 ---- */
+    .days {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 18px;
+      background: rgba(0, 0, 0, 0.5);
+    }
+    .day-chip {
+      font-size: 14px;
+      color: #eee;
+      background: rgba(211, 188, 142, 0.14);
+      border: 1px solid rgba(211, 188, 142, 0.35);
+      border-radius: 4px;
+      padding: 3px 10px;
+    }
+    .day-chip .label {
+      color: #d3bc8e;
+      margin-left: 6px;
+    }
+
+    .late-line {
+      padding: 8px 18px 12px;
+      font-size: 13px;
+      color: #aaa;
+      background: rgba(0, 0, 0, 0.5);
+    }
+
+    .notice {
+      padding: 12px 5px 5px;
+    }
+  </style>
+</head>
+<body class="elem-{{elem}} default-mode" {{sys.scale}}>
+  <div class="container elem-bg" id="container">
+    <div class="head-box">
+      <div class="title">{{title}} · {{groupName}}
+        <div class="label">{{rangeText}} · <span>第 {{weekNo}} 周</span>{{if partial}} · 本周至今（未完整）{{/if}}</div>
+      </div>
+    </div>
+
+    <!-- 四格数字 -->
+    <div class="cont">
+      <div class="stat-grid">
+        {{each stats item}}
+        <div class="stat-cell">
+          <div class="value">{{item.value}}</div>
+          <div class="label">{{item.label}}</div>
+        </div>
+        {{/each}}
+      </div>
+      {{if hasLine2}}
+      <div class="stat-line">
+        {{if deltaText}}<span class="delta">{{deltaText}}</span>{{/if}}
+        {{if peakText}}<span class="peak">{{peakText}}</span>{{/if}}
+      </div>
+      {{/if}}
+    </div>
+
+    {{if ranking.length}}
+    <!-- 活跃榜 -->
+    <div class="cont">
+      <div class="cont-title">活跃榜<span>共 {{activeDays}} 天有动静</span></div>
+      {{each ranking row}}
+      <div class="rank-row">
+        <span class="no">{{row.rank}}</span>
+        {{if row.avatar}}
+        <span class="rank-face" style="background-image:url({{row.avatar}})"></span>
+        {{else}}
+        <span class="rank-face initial">{{row.initial}}</span>
+        {{/if}}
+        <span class="nick">{{row.nickname}}</span>
+        <span class="count">{{row.msgs}} 条</span>
+        <span class="chars">· {{row.chars}} 字</span>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    <!-- 活跃时段 -->
+    <div class="cont">
+      <div class="cont-title">活跃时段</div>
+      <div class="hours">
+        {{each hours bar}}
+        <div class="bar{{if !bar.count}} empty{{/if}}"><div class="fill" style="height:{{bar.height}}%"></div></div>
+        {{/each}}
+      </div>
+      <div class="hour-axis">
+        {{each hours bar}}
+        <div class="tick">{{if bar.tick}}{{bar.label}}{{/if}}</div>
+        {{/each}}
+      </div>
+      {{if lateText}}<div class="late-line">{{lateText}}</div>{{/if}}
+    </div>
+
+    {{if highlights.length}}
+    <!-- 高能片段 -->
+    <div class="cont">
+      <div class="cont-title">高能片段</div>
+      <div class="highlight">
+        {{each highlights item}}
+        <div class="highlight-row">
+          <div class="quote{{if item.lost}} lost{{/if}}">「{{item.text}}」</div>
+          <div class="meta"><span class="who">{{item.nickname}}</span> · 被回复 {{item.replies}} 次</div>
+        </div>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+
+    {{if days.length}}
+    <!-- 本周日子 -->
+    <div class="cont">
+      <div class="cont-title">本周日子</div>
+      <div class="days">
+        {{each days item}}
+        <span class="day-chip">{{item.name}}<span class="label">{{item.label}}</span></span>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+
+    <div class="notice">{{tip}}</div>
+    <div class="copyright">Created By {{yunzaiName}} <span class="version">{{yunzaiVersion}}</span> &amp; Together-Plugin <span class="version">{{version}}</span></div>
+  </div>
+</body>
+</html>

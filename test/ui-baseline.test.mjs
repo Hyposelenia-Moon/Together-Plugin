@@ -100,8 +100,8 @@ if (!miaoOk) {
   })
 
   check("模板里没有硬编码的色值/字号（视觉一律交给 miao 的样式表）", () => {
-    /** 只允许这几个，且每个都是 miao 自己也在用的值（金色强调、满员红、灰字、深底） */
-    const allowed = new Set(["#d3bc8e", "#e85656", "#aaa", "#888", "#eee", "#fff", "#000", "#0d1117"])
+    /** 只允许这几个，且每个都是 miao 自己也在用的值（金色强调、满员红、达标绿、灰字、深底） */
+    const allowed = new Set(["#d3bc8e", "#e85656", "#90e800", "#aaa", "#888", "#eee", "#fff", "#000", "#0d1117"])
     for (const tpl of Object.values(TPL)) {
       const html = readText(`resources/${tpl}.html`)
       const style = html.slice(html.indexOf("<style>"), html.indexOf("</style>"))

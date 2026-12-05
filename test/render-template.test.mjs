@@ -14,6 +14,7 @@ import { TPL, commonData, hasTpl, scaleAttr, templateData, tplFile } from "../co
 import { COMMANDS } from "../components/constants.js"
 import { boardData } from "../modules/coop/view.js"
 import { cardData } from "../modules/birthday/view.js"
+import { weeklyData } from "../modules/report/view.js"
 import { helpData, helpText } from "../resources/help/help-cfg.js"
 import { createChecker, must, pluginRoot, readText } from "./_helper.mjs"
 
@@ -72,11 +73,44 @@ const BIRTHDAY_SAMPLE = {
   plays: 12,
 }
 
+/** 周报的样例数据：一周汇总 + 三个高能片段 + 两个本周日子 */
+const WEEKLY_SAMPLE = {
+  week: "2026-W48",
+  weekNo: 48,
+  from: "11-30",
+  to: "12-06",
+  totals: { msgs: 312, members: 8, images: 12, voices: 2, activeDays: 6 },
+  ranking: [
+    { qq: "200000001", msgs: 128, chars: 4120, images: 6, voices: 1, ats: 3 },
+    { qq: "200000002", msgs: 96, chars: 2310, images: 3, voices: 0, ats: 1 },
+    { qq: "200000003", msgs: 54, chars: 980, images: 1, voices: 1, ats: 0 },
+  ],
+  hours: [0, 0, 0, 0, 0, 0, 1, 3, 8, 14, 22, 9, 6, 4, 7, 11, 18, 26, 31, 23, 17, 12, 5, 2],
+  peak: { minute: 29520123, count: 23 },
+  late: { qq: "200000003", msgs: 5 },
+}
+
+const WEEKLY_HIGHLIGHTS = [
+  { qq: "200000002", text: "明天几点打？", replies: 6, lost: false },
+  { qq: "200000001", text: "这周深渊有点离谱", replies: 4, lost: false },
+  { qq: "200000003", text: "（原文已取不到）", replies: 3, lost: true },
+]
+
 /** 模板 → 数据（新增模板时这里也要加一行，否则下面的遍历会漏掉它） */
 const DATA = {
   "help/help": () => helpData(),
   "coop/board": () => boardData(BOARD_SAMPLE, { groupName: "测试群", bindings: BOARD_BINDINGS, now: 1_800_000_000_000 }),
   "birthday/card": () => cardData(BIRTHDAY_SAMPLE),
+  "report/weekly": () => weeklyData(WEEKLY_SAMPLE, {
+    groupName: "测试群",
+    names: { "200000001": "样本甲", "200000002": "样本乙", "200000003": "样本丙" },
+    avatars: { "200000001": "https://example.com/a.png" },
+    days: [{ name: "样本甲", label: "12-03 生日" }, { name: "本群", label: "12-05 建群周年" }],
+    highlights: WEEKLY_HIGHLIGHTS,
+    compare: { msgs: 264 },
+    topN: 5,
+    now: 1_800_000_000_000,
+  }),
 }
 
 /**
@@ -170,11 +204,13 @@ check("帮助图渲染结果里有每条 ready 命令与页脚", () => {
 check("帮助图只列本版本已实现的命令（不许宣传还没做的）", () => {
   const data = helpData()
   const titles = data.helpGroups.flatMap(g => g.list).map(i => i.title)
-  const pending = ["#周报"]
+  /** 0.4.0 起全部命令都已实现，没有待开放的 */
+  const pending = []
   const leaked = pending.filter(t => titles.includes(t))
   must(leaked.length === 0, `帮助图里混进了未实现的命令：${leaked.join("、")}`)
-  /** 反过来：0.3.0 做完了生日，帮助图里就该有它 */
+  /** 反过来：做完了生日与周报，帮助图里就该有它们 */
   must(titles.includes("#生日 [日期 | 删除]"), "生日已实现，帮助图里应该有它")
+  must(titles.includes("#周报"), "周报已实现，帮助图里应该有它")
 })
 
 check("联机列表图渲染出队伍、成员与页脚", () => {

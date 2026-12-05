@@ -176,15 +176,15 @@ await check("本插件目录不是 git 仓库时，更新命令给人话而不�
   must(/不是 git 仓库|找不到框架的更新模块|加载框架更新模块失败/.test(String(sent[0])), `应回人话提示，实际：${sent[0]}`)
 })
 
-await check("未实现的命令会被拒绝而不是静默放行（不能 return false）", async () => {
-  /** 0.3.0 之后只剩 `#周报` 没做；生日已实现，改用它验「桩命令不能 return false」 */
+await check("数据不足时 #周报 回人话而不是静默放行（不能 return false）", async () => {
+  /** 0.4.0 起没有「还没开放」的桩命令了，改验数据不足的降级：同样不能 return false */
   const inst = new apps.TogetherReport()
-  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#周报" }
+  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#周报", reply: () => {} }
   sent.length = 0
   const out = await inst.reportShow()
-  must(out !== false, "未实现时不该 return false（那会把命令让给别的插件）")
+  must(out !== false, "数据不足时不该 return false（那会把命令让给别的插件）")
   must(sent.length === 1, `应回一条消息，实际回了 ${sent.length} 条`)
-  must(/还没开放/.test(String(sent[0])), `应回「还没开放」，实际：${sent[0]}`)
+  must(/安静|还没.{0,2}采集到数据/.test(String(sent[0])), `应回数据不足的提示，实际：${sent[0]}`)
 })
 
 await check("模块开关关掉后命令放行给别的插件（return false）", async () => {

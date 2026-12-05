@@ -74,6 +74,69 @@ export function daysInMonth(year, month) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate()
 }
 
+/* ---------------------------------------------------------------- 周口径 */
+
+/**
+ * 以 +08:00 的 00:00 为界的「第几天」（1970-01-01 为 0）
+ *
+ * 周报的周界只能按**自然日**算，不能拿毫秒整除：+08:00 的零点在 UTC 里是前一天的 16:00，
+ * 直接 `Math.floor(ts / DAY_MS)` 会把周一凌晨算进上一周。
+ */
+const dayNumOf = ts => Math.floor((Number(ts) + TZ_OFFSET) / DAY_MS)
+
+/** 天序号 → 当天 00:00（+08:00）的时间戳 */
+const dayStartOf = dayNum => dayNum * DAY_MS - TZ_OFFSET
+
+/** 天序号 → 周几（0 = 周一 … 6 = 周日）。1970-01-01 是周四，所以偏移 3 */
+const weekdayOf = dayNum => (((dayNum + 3) % 7) + 7) % 7
+
+/**
+ * ISO 周（设计文档 §5.3 / §10.3）
+ *
+ * 「属于哪一年」由**本周周四**落在哪年决定，不能用日历年份直接拼：
+ * 2025-12-29 是周一，但它在 ISO 口径里属于 2026 年第 1 周。
+ *
+ * @returns {{year: number, week: number}}
+ */
+export function isoWeekOf(ts = nowMs()) {
+  const dayNum = dayNumOf(ts)
+  const thursday = dayNum - weekdayOf(dayNum) + 3
+  const year = parts(dayStartOf(thursday)).year
+  const jan4 = dayNumOf(stamp({ year, month: 1, day: 4 }))
+  const firstThursday = jan4 - weekdayOf(jan4) + 3
+  return { year, week: Math.round((thursday - firstThursday) / 7) + 1 }
+}
+
+/** `2026-W49`（周一首日，Asia/Shanghai） */
+export function weekId(ts = nowMs()) {
+  const { year, week } = isoWeekOf(ts)
+  return `${year}-W${pad(week)}`
+}
+
+/** 本周周一 00:00（+08:00） */
+export function weekStart(ts = nowMs()) {
+  const dayNum = dayNumOf(ts)
+  return dayStartOf(dayNum - weekdayOf(dayNum))
+}
+
+/**
+ * 周次 → 起止时间戳
+ *
+ * @returns {{start: number, end: number}|null} `end` 是周日 23:59:59.999；格式不对返回 null
+ */
+export function weekRange(id) {
+  const m = /^(\d{4})-W(\d{1,2})$/.exec(String(id ?? "").trim())
+  if (!m) return null
+  const year = Number(m[1])
+  const week = Number(m[2])
+  if (week < 1 || week > 53) return null
+  /** ISO 第 1 周 = 含 1 月 4 日的那一周 */
+  const jan4 = dayNumOf(stamp({ year, month: 1, day: 4 }))
+  const firstMonday = jan4 - weekdayOf(jan4)
+  const start = dayStartOf(firstMonday + (week - 1) * 7)
+  return { start, end: start + 7 * DAY_MS - 1 }
+}
+
 /**
  * 月日合法性
  *

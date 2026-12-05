@@ -11,7 +11,7 @@ pnpm test                      # 等价于 node test/run.mjs
 
 单套超时默认 120 秒，可用 `TOGETHER_TEST_TIMEOUT_MS` 调；超时按**失败**计并杀掉整棵进程树。
 
-## 当前套件（0.3.3）
+## 当前套件（0.4.0）
 
 | 套件 | 验什么 |
 | --- | --- |
@@ -19,7 +19,7 @@ pnpm test                      # 等价于 node test/run.mjs
 | `guoba-schema.test.mjs` | 锅巴面板：schema 字段与 `CONFIG_FIELDS` 一一对应、分组头在最前、数值 min/max 与 `FIELD_RANGES` 一致；`getConfigData` / `setConfigData` 的读写与**保存失败时一个字节都不写** |
 | `render-template.test.mjs` | 模板：`TPL` 里的模板都存在、能编译能渲染、没有 4.x 不认的 `{{* *}}` 注释、帮助图里只出现已实现命令、列表图能出队伍与成员、空群给引导语、贺卡三套分支、`base.css` 兜底样式存在且 `style.css` 已删除 |
 | `ui-baseline.test.mjs` | UI 基线：从 miao 的 `common.css` 读出版心 600px、`.head-box .title` 36px、`.cont` 圆角与 `card-bg.png`、金 `#d3bc8e`、`.copyright` 14px、三族字体、hydro 底图，与本插件模板比对；miao 改版这里先红 |
-| `smoke-imports.test.mjs` | 入口：`index.js` 导出的六个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、更新别名排在 Atlas 兜底之前、未实现的命令回「还没开放」而不是 `return false`、出图成功 `return true` / 回退文本 `return false`、task 的 `fnc` 是函数 |
+| `smoke-imports.test.mjs` | 入口：`index.js` 导出的六个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、更新别名排在 Atlas 兜底之前、`#周报` 数据不足时回人话而不是 `return false`、出图成功 `return true` / 回退文本 `return false`、task 的 `fnc` 是函数 |
 | `update-alias.test.mjs` | 更新别名：`#更新联机` 的正则边界（不越界吃 `#更新联机 强制`）、转发串是插件目录名、优先级 3000 排在 Atlas 兜底（10000）之前、影子事件只换 `msg` 不污染原事件、目录不是 git 仓库时抛人话而不是静默 |
 | `coop-time.test.mjs` | 时间解析：三种写法、跨天跨月跨年、`02-29` 平年顺延、超 `scheduleMaxDays` 拒绝、非法输入一律报错不猜、目标里的数字与冒号不误切 |
 | `coop-state.test.mjs` | 状态机：建队与上限、一人一队、满员、上下车、队长顺延、自动解散、收车 / 解散 / 到期、提前提醒不重发、重启自愈的 30 分钟窗口 |
@@ -29,7 +29,10 @@ pnpm test                      # 等价于 node test/run.mjs
 | `birthday-store.test.mjs` | 数据：原子写、坏文件改名重建、`people` 形状校验（`people: "坏了"` 要被拒）、秒级 `joinTime` 归一、生日锁与联机锁互不阻塞、`sent` 跨天清理 |
 | `birthday-text.test.mjs` | 文案：列表排版 `12-14  样本甲  生日（还有 8 天）`、登记 / 删除 / 建群日回执、贺卡文本回退三套分支 |
 | `birthday-view.test.mjs` | 贺卡数据：立绘池只收有 `01.jpg` 的目录（跳过 `default`）、10 分钟缓存、元素白名单、`sha1` 选角同人同年稳定、单人 / 合并 / 群周年三套卡、miao 缺席降级 |
-
+| `report-record.test.mjs` | 采集口径：条数 / 字符数上限 500 / 图语音 @ 按段计数 / 活跃天数去重且最多 7 天 / 候选环只收有正文的消息且只存 `{id,qq,at,len,replies}` / 被回复数只在环内统计 / 环超 1500 丢最旧 / `keepRing=false` 不维护环 / 分钟峰值只留最高的一分钟 |
+| `report-aggregate.test.mjs` | 汇总与周界：ISO 周（周一零点整换周、跨年按本周周四定年份）、`weekStart` 是 +08:00 周一零点、`weekRange` 与 `weekId` 互为反函数、活跃榜排序稳定、`late` 取 00:00–05:59、`candidates` 按被回复数降序、`rollWeek` 跨周收尾且**落后多周只收尾一次不补算** |
+| `report-highlight.test.mjs` | 高能片段：按被回复数降序取前 3、`cleanText` 去 CQ 码、`truncate` 按码点截断加省略号、取不到写「（原文已取不到）」不重试、带图片/语音的候选整条跳过、`showContent=false` 时连取都不取、没有 `fetchText` 时不展示内容 |
+| `report-store.test.mjs` | 数据：原子写不留 `.tmp`、坏文件改名重建、`normalize` 补 24 格 `hours`、`writeMany` 只写变了的群（没变的群 mtime 不动）、`listGroups` 只认纯数字、崩溃恢复（上周数据被 `rollWeek` 收进 `last`）、落后三周不补算 |
 不跑 puppeteer：套件只验数据形状与模板能否编译，真实排版属于真机验收。
 
 ## 环境隔离
@@ -76,3 +79,4 @@ New-Item -ItemType Junction -Path node_modules\art-template -Target "<bot根>\no
 - 涉及框架全局（`plugin` / `logger` / `segment` / `Bot`）时先 `installFrameworkStubs()`，**必须在 import 插件代码之前**
 - 异步用例要 `await check(...)`，否则断言结果会在 `finish()` 之后才到
 - 只写 `test/.test-tmp/`，不碰 `data/` 与 `config/`
+

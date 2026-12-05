@@ -2,7 +2,7 @@
 
 云崽（Yunzai-Bot / TRSS-Yunzai）插件：**联机组队 · 生日与周年 · 群周报**。
 
-当前版本 **0.3.3**：联机与生日模块全量开放，周报在 0.4.0 开放，命令入口已经挂上，命中未实现的功能会回一句「还没开放」。
+当前版本 **0.4.0**：联机、生日与周年、群周报三个模块全部开放。
 
 ## 安装
 
@@ -52,9 +52,14 @@
 
 | 命令 | 权限 | 说明 |
 | --- | --- | --- |
+| `#周报` | 所有人 | 最近一个完整周的群周报（图） |
 | `#周报开关` | master | 开关本群的周报模块 |
 
-`#周报` 的正则已经就位，但业务在 0.4.0 才实现，现在命中会回「还没开放」。
+- 采集只存**计数**（条数、字数、图/语音/@ 次数、24 小时分布、活跃天数）与消息 id，**不存正文、昵称、头像**
+- 高能片段只在生成图时临时 `get_msg` 取回，截断 24 字，只出现在图里，不落库不写日志
+- 每周一零点整切周；`report.sendWeekday` / `report.sendHour` 到点自动发上周周报，`autoSend=false` 时只响应 `#周报`
+- 总条数低于 `report.minMessages` 不出图，回「这周群里有点安静，下周再报~」
+- 没有上周数据时 `#周报` 按「本周至今」生成，标题会标「未完整」
 
 ### 更新
 
@@ -85,7 +90,7 @@
 data/state.json              群级模块开关（只记显式切换过的群）
 data/coop/<群号>.json        联机
 data/birthday/<群号>.json    生日与周年
-data/report/<群号>.json      群周报（0.4.0）
+data/report/<群号>.json      群周报
 ```
 
 写入统一走 `components/json-file.js`：群级锁串行、`*.tmp` → fsync → rename 原子替换、坏文件改名 `*.broken-<时间戳>` 后重建。
@@ -99,10 +104,12 @@ components/             配置、常量、渲染、字体、版本、日志、JS
 modules/coop/           联机业务：状态机、数据读写、统计、列表图数据、文案
 modules/birthday/       生日业务：日子计算、数据读写、贺卡数据与立绘、文案
 modules/update/         更新转发：换插件名后交给框架，不实现更新
+modules/report/         周报业务：采集与汇总、数据读写、高能片段、周报图数据、文案
 defSet/config.yaml      锅巴配置模板
 guoba.support.js        锅巴接入入口 → guoba/
 resources/coop/         组队列表图模板
 resources/birthday/     生日贺卡模板
+resources/report/       群周报模板
 resources/common/       兜底样式（miao 不在场时才用）
 resources/help/         帮助图模板与文案（命令清单的唯一来源在 components/constants.js）
 test/                   回归套件，见 test/README.md
@@ -119,3 +126,4 @@ node test/run.mjs
 ## 许可
 
 与云崽生态一致，仅供学习交流。
+

@@ -1,3 +1,20 @@
+# 0.4.0
+
+周报模块开放：群里聊一周，周一自动出图。
+
+- 新增 `modules/report/` 七个文件：`state.js` 采集与汇总（纯函数）、`store.js` 群级读写与批量落盘、`highlight.js` 高能片段、`view.js` 周报图数据、`text.js` 同源文本回退、`constants.js` 固定文案、`index.js` 业务编排
+- 新增周报模板 `resources/report/weekly.html`：750px 版心、四格数字、活跃榜、24 根 CSS 柱的活跃时段、高能片段、本周日子
+- `components/time.js` 新增 ISO 周函数 `isoWeekOf` / `weekId` / `weekStart` / `weekRange`（+08:00 周一首日，跨年按本周周四定年份）
+- `apps/report.js` 接上真实业务：`init()` 里挂 `Bot.on("message.group")`，并用 `addCleanup` 在卸载 / 热重载时注销，避免监听器重复注册导致计数翻倍
+- 采集走内存计数，两条 cron 分别负责「每分钟落盘」与「每小时结算 + 到点发送」；不用 `setInterval`，热重载不会漏清理
+- 周界：周一零点整切周，上周汇总搬进 `last`；启动时发现落后多周只收尾一次，**不补算中间缺失的周**
+- 高能片段：只在候选环里按被回复数取前 3，生成图时临时 `get_msg` 取回、清理、截断 24 字；取不到写「（原文已取不到）」，带图片/语音的候选整条跳过；**原文不落库、不写日志**
+- `report.highlight=false` 时连候选环都不维护；`report.showContent=false` 时连取都不取
+- 群开关关掉后，已采集的当前周数据在下次落盘时清空（§10.5）
+- `#周报` 由 `ready: false` 改为开放：没有上周数据时按「本周至今」生成并标注（未完整）；总条数低于 `minMessages` 回「这周群里有点安静，下周再报~」
+- 新增四套回归：`report-record`（19 项）、`report-aggregate`（16 项）、`report-highlight`（12 项）、`report-store`（16 项）
+- `render-template` 补 `report/weekly` 的样例数据与渲染断言；`smoke-imports` 的「未实现命令」用例改为验数据不足的降级
+- `ui-baseline` 的白名单补 `#90e800`（环比上涨的达标绿，miao 自己也在用）
 # 0.3.3
 
 部署目录改为 `git clone` 布局，`#更新联机` 在真机上真正可用。
@@ -112,3 +129,4 @@
 
 - 联机 / 生日 / 周报的命令入口已挂上，命中时回「还没开放」
 - 只做了帮助图一个模板，其余模板随各自模块补齐
+
