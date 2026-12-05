@@ -65,8 +65,11 @@ export async function uidOf(qq) {
  *
  * 动态 import miao 的 `models/index.js`：miao 不在就返回空串（软依赖，D8）。
  * miao 的 `Player` 读的是本地面板数据，不联网。
+ *
+ * `loadPlayer` 只给测试用：套件要能在「有 miao 的部署目录」和「没 miao 的独立
+ * checkout」两种环境里跑出同样结果，不能让 import 是否成功取决于磁盘上有没有兄弟目录。
  */
-export async function gameNameOf(uid, { now = Date.now() } = {}) {
+export async function gameNameOf(uid, { now = Date.now(), loadPlayer } = {}) {
   const key = String(uid ?? "").trim()
   if (!key) return ""
 
@@ -75,7 +78,8 @@ export async function gameNameOf(uid, { now = Date.now() } = {}) {
 
   let name = ""
   try {
-    const { default: Player } = await import("../../miao-plugin/models/index.js")
+    const load = loadPlayer ?? (() => import("../../miao-plugin/models/index.js"))
+    const { default: Player } = await load()
     name = String(new Player(key, "gs").name ?? "").trim()
   } catch {
     /** miao 缺失 / 面板数据不存在：都是「取不到」，不是错误，不打 error 日志 */
@@ -131,7 +135,8 @@ export async function avatarUrlOf(e, qq, { now = Date.now() } = {}) {
 
   let url = ""
   try {
-    const member = e?.group?.pickMember?.(id)
+    /** `pickMember` 是异步的，漏掉 await 会让它抛的错变成未捕获拒绝 */
+    const member = await e?.group?.pickMember?.(id)
     const raw = await member?.getAvatarUrl?.()
     url = typeof raw === "string" && /^https?:\/\//.test(raw) ? raw : ""
   } catch {
@@ -151,14 +156,14 @@ export async function avatarUrlOf(e, qq, { now = Date.now() } = {}) {
  *   `uidText` / `nameText` 是**给模板直接用的展示串**（空值已换成灰标文案）
  *   `avatar` 是头像 URL，拿不到就是空串（模板回落成首字色块）
  */
-export async function bindingOf(e, qq, { now = Date.now(), showUid = true } = {}) {
+export async function bindingOf(e, qq, { now = Date.now(), showUid = true, loadPlayer } = {}) {
   const id = String(qq ?? "").trim()
   const [nickname, uid, avatar] = await Promise.all([
     groupNickname(e, id, { now }),
     uidOf(id),
     avatarUrlOf(e, id, { now }),
   ])
-  const gameName = uid ? await gameNameOf(uid, { now }) : ""
+  const gameName = uid ? await gameNameOf(uid, { now, loadPlayer }) : ""
   return {
     qq: id,
     nickname: nickname || `QQ ${id.slice(-4)}`,

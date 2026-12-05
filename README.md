@@ -2,7 +2,7 @@
 
 云崽（Yunzai-Bot / TRSS-Yunzai）插件：**联机组队 · 生日与周年 · 群周报**。
 
-当前版本 **0.4.0**：联机、生日与周年、群周报三个模块全部开放。
+当前版本 **0.4.1**：联机、生日与周年、群周报三个模块全部开放。
 
 ## 安装
 
@@ -122,6 +122,10 @@ node test/run.mjs
 ```
 
 独立 checkout（不在 bot 的 `plugins/` 下）需要先把框架的 `yaml` / `art-template` 借过来，做法见 [test/README.md](test/README.md)。
+
+### CI
+
+`.github/workflows/ci.yml` 在每次 push 与 PR 上跑全量套件（Node 24 + Asia/Shanghai 时区）。缺前置的套件（`ui-baseline` 需要真实 miao 资源）会**跳过而不是失败**，跳过数会写进 Step Summary，避免「全绿但什么都没验」。
 
 ## 许可
 

@@ -1,3 +1,17 @@
+# 0.4.1
+
+补齐设计文档 §14 与实现之间的两套测试缺口，并加上 GitHub CI。
+
+- 新增 `test/bindings.test.mjs`（26 项）：群昵称 / UID / 游戏昵称 / 头像四段的降级路径，含 redis 缺失、`pickMember` 抛错、头像只认 `https?://`、10 分钟缓存与 `clearBindingsCache`
+- 新增 `test/illustration.test.mjs`（15 项）：立绘候选池扫描与排序、10 分钟缓存、`elemOf` 读元素、`pickPortrait` 同人同年稳定、无立绘时贺卡退化
+- `birthday-view` 拆出立绘部分（292 → 177 行），只留卡片组装与合并判定
+- 修 `components/bindings.js` 漏 `await`：`pickMember` 是异步的，漏掉会让它抛的错变成未捕获的 Promise 拒绝，`try/catch` 抓不到
+- 修 `resources/birthday/card.html`：没有立绘时整块收掉（`.card-body.no-portrait`），不再留 45% 宽的空色块
+- 修 `modules/birthday/view.js` 的立绘缓存不认 `miaoDir`：不同资源根共用一份池子会让测试互相污染；`cardData` / `foundingCardData` 补上 `miaoDir` 透传
+- `gameNameOf` 的 miao 加载器改为可注入（`loadPlayer`）：部署目录旁边就是真实 miao，直接 `import` 会持有句柄导致进程不退出、套件超时被杀
+- 新增 `.github/workflows/ci.yml`（CI v7）：push / PR 跑全量套件，Node 24 + `TZ=Asia/Shanghai`；缺前置的套件跳过而非失败，跳过数写进 Step Summary
+- 设计文档 §14 删掉重复的 `smoke-imports` 行，`bindings` / `illustration` 两行扩写成完整覆盖描述
+
 # 0.4.0
 
 周报模块开放：群里聊一周，周一自动出图。

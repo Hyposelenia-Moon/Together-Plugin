@@ -51,6 +51,13 @@
       overflow: hidden;
       background: rgba(211, 188, 142, 0.12);
     }
+    /* 没有立绘时整块收掉，信息区占满整卡（§13：立绘缺失不能留一块空色块） */
+    .card-body.no-portrait .portrait {
+      display: none;
+    }
+    .card-body.no-portrait .info {
+      flex: 1 1 100%;
+    }
     .portrait .art {
       position: absolute;
       inset: 0;
@@ -243,7 +250,7 @@
       </div>
     </div>
     <div class="cont">
-      <div class="card-body">
+      <div class="card-body{{if !portraitUrl}} no-portrait{{/if}}">
         <div class="portrait">
           {{if portraitUrl}}<div class="art" style="background-image:url({{portraitUrl}})"></div>{{/if}}
         </div>

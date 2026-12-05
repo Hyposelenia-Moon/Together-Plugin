@@ -1,0 +1,79 @@
+name: CI v7
+
+# CI v7 = 单 job、十分钟内跑完的门禁：
+#   ① 全部套件 `node test/run.mjs`——缺 miao / bot 根的套件自己跳过，不算失败；
+#   ② 跳过数与通过数一并写进 Step Summary，避免「全绿但其实什么都没验」。
+#
+# 名字里的 v7 指官方 action 的主版本（checkout@v7 / setup-node@v7 走 node24 运行时），
+# 与 Meta-Plugin 的 CI 保持一致。
+#
+# 与本地等价的命令：`pnpm test`（本 job 用 npm，理由见「安装依赖」一步的注释）。
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-v7-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# 日期口径（生日「下一次发生」、周报 ISO 周界、`#建群日`）全按 Asia/Shanghai 算；
+# runner 默认 UTC，不钉住会让按「今天」取数的套件在 CI 上整体偏 8 小时。
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # 官方 action 一律用 @v7：v7 的工具包以 node24 运行时发布，
+      # 而 @v4 是按 node20 写的——云端 runner 已强制用 node24 执行这些工具包，
+      # 用 @v4 会刷 "Node 20 is deprecated" 警告。
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      # 本插件**没有运行时依赖**（只用框架已有的 yaml / art-template / puppeteer），
+      # package.json 里也没有 dependencies，所以这里不装包。
+      # 仓库约定：插件目录不提交锁文件，依赖由 bot 根的工作区统一管理。
+      - name: 全量回归套件
+        shell: bash
+        run: |
+          # 不用 `set -e`：套件失败时也要先把摘要写进 Step Summary，再原样退出。
+          set -uo pipefail
+          node test/run.mjs 2>&1 | tee test-report.log
+          code=${PIPESTATUS[0]}
+
+          # 从末尾三行里取通过 / 跳过 / 失败三个计数
+          passed="$(grep -oE '✅ [0-9]+ 个套件通过' test-report.log | tail -n1 || true)"
+          skipped="$(grep -oE '⏭ [0-9]+ 个套件因缺前置没跑' test-report.log | tail -n1 || true)"
+          failed="$(grep -oE '❌ [0-9]+/[0-9]+ 个套件失败' test-report.log | tail -n1 || true)"
+
+          {
+            echo '### 套件结果'
+            echo ''
+            echo "| 项 | 值 |"
+            echo '| --- | --- |'
+            echo "| 通过 | ${passed:-无} |"
+            echo "| 跳过 | ${skipped:-无} |"
+            echo "| 失败 | ${failed:-无} |"
+            echo ''
+            echo '> 跳过 = 缺前置（本仓库的 `ui-baseline` 套件需要真实 miao 资源，云端 runner 上必然跳过）。'
+            echo ''
+            echo '<details><summary>失败摘要</summary>'
+            echo ''
+            echo '```'
+            grep -E '^(❌ |⏱ )' test-report.log || echo '（无）'
+            echo '```'
+            echo ''
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$code"

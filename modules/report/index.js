@@ -9,6 +9,7 @@
  * 本模块不 import `modules/birthday`。
  */
 import { config, moduleEnabled } from "../../components/config.js"
+import { bindingsOf } from "../../components/bindings.js"
 import { log } from "../../components/logger.js"
 import { renderDirect, renderOrFallback, TPL } from "../../components/render.js"
 import { readState } from "../../components/state.js"
@@ -205,34 +206,21 @@ function groupOf(Bot, e, gid) {
   return e?.group ?? null
 }
 
-/** 昵称：群名片 → 昵称 → 空（由 view 兜底成 QQ 尾号） */
-async function nicknameOf(group, qq) {
-  try {
-    const member = await group?.pickMember?.(qq)
-    return String(member?.card || member?.nickname || "")
-  } catch {
-    return ""
-  }
-}
-
-/** 头像 URL（取不到返回空串，模板画首字色块） */
-async function avatarOf(group, qq) {
-  try {
-    const member = await group?.pickMember?.(qq)
-    const url = await member?.getAvatarUrl?.()
-    return /^https?:\/\//.test(String(url ?? "")) ? String(url) : ""
-  } catch {
-    return ""
-  }
-}
-
-/** 查昵称与头像（只查榜上的人，不多查） */
-async function bindingsOf(group, qqs) {
+/**
+ * 昵称与头像：复用组件层（带缓存、带降级），这里只把结构摊平成 view 要的两张表
+ *
+ * `groupNickname` 的缓存键是 `${e.group_id}:${qq}`，所以必须把 `group_id` 一起带上，
+ * 否则不同群的同名 QQ 会互相串缓存。
+ */
+async function nameMapsOf(group, gid, qqs) {
+  const list = [...qqs]
+  const bindings = await bindingsOf({ group, group_id: gid }, list, { showUid: false })
   const names = {}
   const avatars = {}
-  for (const qq of qqs) {
-    names[qq] = await nicknameOf(group, qq)
-    avatars[qq] = await avatarOf(group, qq)
+  for (const qq of list) {
+    const info = bindings[qq]
+    names[qq] = info?.nickname ?? ""
+    avatars[qq] = info?.avatar ?? ""
   }
   return { names, avatars }
 }
@@ -278,7 +266,7 @@ async function buildView(summary, { gid, e, Bot, groupName, compare, partial, da
   for (const item of highlights) qqs.add(item.qq)
   if (summary.late?.qq) qqs.add(summary.late.qq)
 
-  const { names, avatars } = await bindingsOf(group, [...qqs])
+  const { names, avatars } = await nameMapsOf(group, gid, qqs)
 
   let days = []
   if (typeof daysOf === "function") {

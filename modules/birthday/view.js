@@ -40,7 +40,8 @@ const toUrl = file => {
  * @returns {string[]} 角色目录名（升序，保证取模稳定）
  */
 export function portraitPool({ now = Date.now(), miaoDir = miaoResDir() } = {}) {
-  if (poolCache.list.length && now - poolCache.at < POOL_TTL_MS) return poolCache.list
+  /** 缓存要认 `miaoDir`：不同资源根不能共用一份池子（测试会同时用真 miao 与伪造目录） */
+  if (poolCache.list.length && poolCache.dir === miaoDir && now - poolCache.at < POOL_TTL_MS) return poolCache.list
 
   const root = path.join(miaoDir, "character-img")
   let list = []
@@ -55,7 +56,7 @@ export function portraitPool({ now = Date.now(), miaoDir = miaoResDir() } = {}) 
     list = []
   }
 
-  poolCache = { at: now, list }
+  poolCache = { at: now, list, dir: miaoDir }
   return list
 }
 
@@ -125,14 +126,25 @@ function titlesOf(days) {
 /**
  * 单人贺卡（§9.3）
  *
- * @param opts {groupId, groupName, qq, nickname, days, person, now, plays}
+ * @param opts {groupId, groupName, qq, nickname, days, person, now, plays, miaoDir}
+ *   `miaoDir` 只给测试用：显式指定资源根，避免套件依赖磁盘上有没有真实 miao。
  */
-export function cardData({ groupId, groupName = "本群", qq, nickname, days = [], person = {}, now = Date.now(), plays = 0 } = {}) {
+export function cardData({
+  groupId,
+  groupName = "本群",
+  qq,
+  nickname,
+  days = [],
+  person = {},
+  now = Date.now(),
+  plays = 0,
+  miaoDir,
+} = {}) {
   const { title, secondary } = titlesOf(days)
   const birthday = days.find(d => d.type === DAY_TYPES.birthday)
   const age = birthday?.age ?? 0
   const year = parts(now).year
-  const portrait = pickPortrait({ groupId, qq, year })
+  const portrait = pickPortrait({ groupId, qq, year, miaoDir })
 
   return {
     merged: false,
@@ -187,8 +199,8 @@ export function mergedCardData({ groupName = "本群", people = [], now = Date.n
  *
  * @param opts {groupName, years, memberCount, groupId}
  */
-export function foundingCardData({ groupName = "本群", years = 0, memberCount = 0, groupId = "" } = {}) {
-  const portrait = pickPortrait({ groupId, qq: "group", year: years })
+export function foundingCardData({ groupName = "本群", years = 0, memberCount = 0, groupId = "", miaoDir } = {}) {
+  const portrait = pickPortrait({ groupId, qq: "group", year: years, miaoDir })
   return {
     founding: true,
     groupName,

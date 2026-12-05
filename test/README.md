@@ -11,7 +11,25 @@ pnpm test                      # 等价于 node test/run.mjs
 
 单套超时默认 120 秒，可用 `TOGETHER_TEST_TIMEOUT_MS` 调；超时按**失败**计并杀掉整棵进程树。
 
-## 当前套件（0.4.0）
+## 两种运行环境
+
+套件必须在下面两种目录里跑出同样结果：
+
+| 环境 | 特征 | 期望 |
+| --- | --- | --- |
+| 独立 checkout（如 `D:\文件\...\Together-Plugin`） | 旁边没有 `miao-plugin`，`test/.bot-root` 可能不存在 | 全部通过；`ui-baseline` 因缺 miao 跳过 |
+| 部署目录（`<bot根>/plugins/Together-Plugin`） | 旁边就是真实 miao，`test/.bot-root` 存在 | 全部通过（含 `ui-baseline`） |
+
+两条纪律保证这件事：
+
+- 会 `import("../../miao-plugin/...")` 的代码，加载器必须可注入（`gameNameOf` 的 `loadPlayer`），否则部署目录会真的把 miao 加载进来，进程不退出 → 表现为「套件超时被杀」
+- 读 miao 资源的 view 函数要接受显式 `miaoDir`（`cardData` / `foundingCardData` / `portraitPool` / `pickPortrait`），套件传伪造目录，不依赖磁盘上有没有真 miao
+
+## CI
+
+`.github/workflows/ci.yml`（CI v7）在 push / PR 上跑全量套件，Node 24 + `TZ=Asia/Shanghai`。跳过数会写进 Step Summary —— 云端没有 miao，`ui-baseline` 必然跳过，这是设计使然。
+
+## 当前套件（0.4.1）
 
 | 套件 | 验什么 |
 | --- | --- |
@@ -28,7 +46,9 @@ pnpm test                      # 等价于 node test/run.mjs
 | `birthday-state.test.mjs` | 日子计算：月日合法性（含 `02-29` 平年顺延 `03-01`）、「下一次发生」跨年顺延、周年年数（起始年当年不算）、登记 / 删除 / 建群日、成员表刷新只动 `joinTime`、`sent` 去重、当天名单 |
 | `birthday-store.test.mjs` | 数据：原子写、坏文件改名重建、`people` 形状校验（`people: "坏了"` 要被拒）、秒级 `joinTime` 归一、生日锁与联机锁互不阻塞、`sent` 跨天清理 |
 | `birthday-text.test.mjs` | 文案：列表排版 `12-14  样本甲  生日（还有 8 天）`、登记 / 删除 / 建群日回执、贺卡文本回退三套分支 |
-| `birthday-view.test.mjs` | 贺卡数据：立绘池只收有 `01.jpg` 的目录（跳过 `default`）、10 分钟缓存、元素白名单、`sha1` 选角同人同年稳定、单人 / 合并 / 群周年三套卡、miao 缺席降级 |
+| `birthday-view.test.mjs` | 贺卡数据：单人 / 合并 / 群周年三套卡、标题与副行口径、年龄只在该写时写、`一起玩过 N 次 · 入群第 N 天` 的组合与省略、`joinTime` 缺失退回 `firstSeen`、昵称兜底 |
+| `bindings.test.mjs` | 三段信息：群昵称（名片 → 昵称 → `QQ 尾号`）与 10 分钟缓存、UID 两套键、redis 缺失或报错返回空串、游戏昵称在 miao 缺席时返回空、头像只认 `https?://` 且失败也缓存、`bindingOf` 的 `uidText` / `nameText` 三态、批量去重与单点失败不拖垮整批 |
+| `illustration.test.mjs` | 立绘：候选池只收有 `01.jpg` 的目录（跳过 `default`）、拼音序稳定、10 分钟缓存与过期重扫、miao 或 `character-img` 缺失返回空、元素白名单与坏 `data.json` 降级、`sha1` 选角同人同年稳定且跨年散开、池空与无元素退回 hydro、贺卡无立绘时收掉立绘区 |
 | `report-record.test.mjs` | 采集口径：条数 / 字符数上限 500 / 图语音 @ 按段计数 / 活跃天数去重且最多 7 天 / 候选环只收有正文的消息且只存 `{id,qq,at,len,replies}` / 被回复数只在环内统计 / 环超 1500 丢最旧 / `keepRing=false` 不维护环 / 分钟峰值只留最高的一分钟 |
 | `report-aggregate.test.mjs` | 汇总与周界：ISO 周（周一零点整换周、跨年按本周周四定年份）、`weekStart` 是 +08:00 周一零点、`weekRange` 与 `weekId` 互为反函数、活跃榜排序稳定、`late` 取 00:00–05:59、`candidates` 按被回复数降序、`rollWeek` 跨周收尾且**落后多周只收尾一次不补算** |
 | `report-highlight.test.mjs` | 高能片段：按被回复数降序取前 3、`cleanText` 去 CQ 码、`truncate` 按码点截断加省略号、取不到写「（原文已取不到）」不重试、带图片/语音的候选整条跳过、`showContent=false` 时连取都不取、没有 `fetchText` 时不展示内容 |
