@@ -66,6 +66,8 @@ export const LIMITS = {
 export const TPL_SCALE = {
   help: 1.2,
   coop: 1.4,
+  /** 贺卡版心 750px、左立绘右信息，比列表图稀一点，取与 miao 面板页同档的 1.4 */
+  birthday: 1.4,
 }
 
 /**
@@ -182,9 +184,9 @@ export const COMMANDS = [
     app: "birthday",
     who: "所有人",
     out: "文本",
-    ready: false,
+    ready: true,
     reg: /^#生日(?:\s+(.+))?$/,
-    desc: "不带参数看本月与下月；带日期登记，带「删除」清除",
+    desc: "不带参数看最近的日子（最多 10 行）；带日期登记，带「删除」清除",
   },
   {
     key: "founding",
@@ -192,7 +194,7 @@ export const COMMANDS = [
     app: "birthday",
     who: "master",
     out: "文本",
-    ready: false,
+    ready: true,
     reg: /^#建群日\s+(\d{4}-\d{2}-\d{2})$/,
     desc: "设置本群建群日，决定建群周年",
   },

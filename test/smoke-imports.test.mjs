@@ -137,10 +137,11 @@ check("三个模块都在 MODULES 里，且每个模块的开关命令都 ready"
 })
 
 await check("未实现的命令会被拒绝而不是静默放行（不能 return false）", async () => {
-  const inst = new apps.TogetherBirthday()
-  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#生日" }
+  /** 0.3.0 之后只剩 `#周报` 没做；生日已实现，改用它验「桩命令不能 return false」 */
+  const inst = new apps.TogetherReport()
+  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#周报" }
   sent.length = 0
-  const out = await inst.birthdayList()
+  const out = await inst.reportShow()
   must(out !== false, "未实现时不该 return false（那会把命令让给别的插件）")
   must(sent.length === 1, `应回一条消息，实际回了 ${sent.length} 条`)
   must(/还没开放/.test(String(sent[0])), `应回「还没开放」，实际：${sent[0]}`)

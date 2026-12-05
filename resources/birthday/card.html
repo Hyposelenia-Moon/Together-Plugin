@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{title}}</title>
+  {{if miaoReady}}
+  <link rel="preload" href="{{fontBody}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontNumber}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontDisplay}}" as="font" type="font/woff" crossorigin />
+  {{/if}}
+  <link rel="stylesheet" type="text/css" href="{{cssHref}}" />
+  <style>
+    /* 贺卡版心 750px（§9.3），比列表图宽，左右分栏才装得下立绘 */
+    body {
+      width: 750px;
+      background-color: #0d1117;
+    }
+    .container {
+      width: 750px;
+      padding-bottom: 0;
+    }
+    /* 整页元素底：取立绘角色自己的元素（§9.4），取不到由 view.js 退成 hydro；
+       连 miao 都不在场时 elemUrl 为空，这里不写 background-image，露出 body 底色 */
+    {{if elemUrl}}
+    .container.elem-bg {
+      background-image: url("{{elemUrl}}");
+      background-size: cover;
+      background-position: center top;
+    }
+    {{/if}}
+    .cont {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .cont-title {
+      border-left: 4px solid #d3bc8e;
+    }
+    .head-box .label span {
+      color: #d3bc8e;
+    }
+
+    /* ---- 单人贺卡：左 45% 立绘 + 右 55% 信息 ---- */
+    .card-body {
+      display: flex;
+      align-items: stretch;
+      min-height: 330px;
+      background: rgba(0, 0, 0, 0.5);
+    }
+    .portrait {
+      position: relative;
+      flex: 0 0 45%;
+      overflow: hidden;
+      background: rgba(211, 188, 142, 0.12);
+    }
+    .portrait .art {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center top;
+      background-repeat: no-repeat;
+    }
+    /* 立绘底部 80px 渐隐到卡片底色（§9.3） */
+    .portrait::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 80px;
+      background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.85));
+      pointer-events: none;
+    }
+    .info {
+      flex: 1 1 55%;
+      min-width: 0;
+      padding: 28px 26px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .info .name {
+      font-family: {{fontDisplay}};
+      font-size: 34px;
+      line-height: 1.2;
+      color: #fff;
+      text-shadow: 0 0 1px #000, 1px 1px 3px rgba(0, 0, 0, 0.9);
+      overflow-wrap: anywhere;
+    }
+    .info .age {
+      font-size: 17px;
+      color: #eee;
+    }
+    .info .secondary {
+      font-size: 15px;
+      color: #d3bc8e;
+    }
+    .info .divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 4px 0;
+    }
+    .info .together {
+      font-size: 15px;
+      color: #aaa;
+    }
+    .info .blessing {
+      margin-top: auto;
+      font-size: 16px;
+      line-height: 1.5;
+      color: #eee;
+    }
+
+    /* ---- 多人合并卡（§7.6：超过 3 人时不显示立绘） ---- */
+    .merged-list {
+      padding: 6px 0;
+    }
+    .merged-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 20px;
+    }
+    .merged-row:nth-child(even) {
+      background: rgba(0, 0, 0, 0.4);
+    }
+    .merged-row:nth-child(odd) {
+      background: rgba(50, 50, 50, 0.4);
+    }
+    .merged-face {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 1px 1px 3px 0 #000;
+      background-color: rgba(211, 188, 142, 0.25);
+      background-size: cover;
+      background-position: center;
+      color: #d3bc8e;
+      font-size: 15px;
+      line-height: 28px;
+      text-align: center;
+      flex: none;
+    }
+    /* 首字兜底：中文在 32px 圆里要重排一次行高才居中 */
+    .merged-face.initial {
+      line-height: 30px;
+    }
+    .merged-row .nick {
+      font-size: 17px;
+      color: #fff;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .merged-row .day {
+      flex: none;
+      margin-left: auto;
+      font-size: 14px;
+      color: #d3bc8e;
+    }
+
+    /* ---- 群周年卡 ---- */
+    .founding-body {
+      padding: 26px 24px;
+      background: rgba(0, 0, 0, 0.5);
+      text-align: center;
+    }
+    .founding-body .years {
+      font-family: {{fontDisplay}};
+      font-size: 56px;
+      color: #d3bc8e;
+      text-shadow: 0 0 1px #000, 1px 1px 3px rgba(0, 0, 0, 0.9);
+      line-height: 1.1;
+    }
+    .founding-body .sub {
+      font-size: 18px;
+      color: #fff;
+      margin-top: 6px;
+    }
+    .founding-body .members {
+      font-size: 15px;
+      color: #aaa;
+      margin-top: 10px;
+    }
+    .founding-body .blessing {
+      font-size: 16px;
+      color: #eee;
+      margin-top: 18px;
+    }
+
+    .notice {
+      padding: 12px 5px 5px;
+    }
+  </style>
+</head>
+<body class="elem-{{elem}} default-mode" {{sys.scale}}>
+  <div class="container elem-bg" id="container">
+    {{if founding}}
+    <!-- 群周年卡 -->
+    <div class="head-box">
+      <div class="title">{{title}}
+        <div class="label">{{groupName}}</div>
+      </div>
+    </div>
+    <div class="cont">
+      <div class="founding-body">
+        <div class="years">{{years}}</div>
+        <div class="sub">年了</div>
+        {{if memberText}}<div class="members">{{memberText}}</div>{{/if}}
+        {{if blessing}}<div class="blessing">{{blessing}}</div>{{/if}}
+      </div>
+    </div>
+    {{else if merged}}
+    <!-- 多人合并卡：每人一行，不显示立绘 -->
+    <div class="head-box">
+      <div class="title">{{title}}
+        <div class="label">{{groupName}} · <span>{{people.length}} 位</span></div>
+      </div>
+    </div>
+    <div class="cont">
+      <div class="merged-list">
+        {{each people person}}
+        <div class="merged-row">
+          {{if person.avatar}}
+          <span class="merged-face" style="background-image:url({{person.avatar}})"></span>
+          {{else}}
+          <span class="merged-face initial">{{person.initial}}</span>
+          {{/if}}
+          <span class="nick">{{person.nickname}}</span>
+          <span class="day">{{person.dayText}}</span>
+        </div>
+        {{/each}}
+      </div>
+      {{if blessing}}
+      <div class="cont-footer">{{blessing}}</div>
+      {{/if}}
+    </div>
+    {{else}}
+    <!-- 单人贺卡：左立绘右信息 -->
+    <div class="head-box">
+      <div class="title">{{title}}
+        <div class="label">{{groupName}}</div>
+      </div>
+    </div>
+    <div class="cont">
+      <div class="card-body">
+        <div class="portrait">
+          {{if portraitUrl}}<div class="art" style="background-image:url({{portraitUrl}})"></div>{{/if}}
+        </div>
+        <div class="info">
+          <div class="name">{{nickname}}</div>
+          {{if ageText}}<div class="age">{{ageText}}</div>{{/if}}
+          {{if secondary}}<div class="secondary">{{secondary}}</div>{{/if}}
+          {{if togetherText}}
+          <div class="divider"></div>
+          <div class="together">{{togetherText}}</div>
+          {{/if}}
+          {{if blessing}}<div class="blessing">{{blessing}}</div>{{/if}}
+        </div>
+      </div>
+    </div>
+    {{/if}}
+
+    <div class="notice">{{tip}}</div>
+    <div class="copyright">Created By {{yunzaiName}} <span class="version">{{yunzaiVersion}}</span> &amp; Together-Plugin <span class="version">{{version}}</span></div>
+  </div>
+</body>
+</html>

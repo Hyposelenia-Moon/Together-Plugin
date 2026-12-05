@@ -11,7 +11,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { DEFAULT_ELEM, LIMITS, PLUGIN, pluginRoot, TPL_SCALE, miaoResDir } from "./constants.js"
+import { DEFAULT_ELEM, LIMITS, PLUGIN, botRoot, pluginRoot, TPL_SCALE, miaoResDir } from "./constants.js"
 import { fontUrls } from "./font.js"
 import { log } from "./logger.js"
 import { pluginVersion, yunzaiName, yunzaiVersion } from "./version.js"
@@ -26,6 +26,7 @@ import { pluginVersion, yunzaiName, yunzaiVersion } from "./version.js"
 export const TPL = {
   help: "help/help",
   coop: "coop/board",
+  birthday: "birthday/card",
 }
 
 /** 模板文件是否存在（测试与降级判断用，不触发渲染） */
@@ -124,8 +125,8 @@ const asImage = img => {
  * 测试与真机走同一个函数，避免「测试里能渲染、真机上少个 sys」。
  */
 export const templateData = (tpl, data = {}) => ({
-  ...data,
   ...commonData(),
+  ...data,
   sys: { ...(data?.sys ?? {}), scale: scaleAttr(tplKey(tpl)) },
 })
 
@@ -152,6 +153,53 @@ export async function renderImage(ctx, e, tpl, data = {}) {
     return asImage(img)
   } catch (err) {
     log("error", `[Together][render] 渲染失败（${tpl}）：${String(err?.message ?? err)}`)
+    return null
+  }
+}
+
+/**
+ * 不走 `e.runtime` 的渲染（cron 用）
+ *
+ * 定时任务里拿不到 `e`（框架 `startTask` 只调 `fnc()`），但 `Runtime.render`
+ * 本身**不依赖 `this.e`**，所以有两条路：
+ *   1. `new Runtime({})` —— 会连带触发 `initUser()`，没必要
+ *   2. 直接调框架的 puppeteer —— 只要求 `process.cwd()` 是 bot 根
+ *      （`renderers/puppeteer/lib/puppeteer.js` 用 `page.goto(file://${_path}${savePath})`）
+ *
+ * 这里选 2：依赖面最小，且与 `e.runtime.render` 走的是同一条截图链。
+ *
+ * @returns {Promise<object|null>} 图片消息段；失败返回 null（调用方据此决定要不要记 `sent`）
+ */
+export async function renderDirect(tpl, data = {}) {
+  if (!hasTpl(tpl)) {
+    log("error", `[Together][render] 模板不存在：${tpl}`)
+    return null
+  }
+
+  const entry = path.join(botRoot(), "lib", "puppeteer", "puppeteer.js")
+  let puppeteer
+  try {
+    puppeteer = (await import(pathToFileURL(entry).href)).default
+  } catch (err) {
+    log("error", `[Together][render] 拿不到框架的 puppeteer：${String(err?.message ?? err)}`)
+    return null
+  }
+  if (typeof puppeteer?.screenshot !== "function") {
+    log("error", "[Together][render] 框架 puppeteer 没有 screenshot 方法")
+    return null
+  }
+
+  try {
+    const full = templateData(tpl, {
+      ...data,
+      /** 框架的 `dealTpl()` 靠这个找模板文件，相对 bot 根 */
+      tplFile: `./plugins/${PLUGIN}/resources/${tpl}.html`,
+      saveId: data.saveId ?? `${tplKey(tpl)}-${Date.now()}`,
+    })
+    const img = await puppeteer.screenshot(`${PLUGIN}/${tpl}`, full)
+    return img || null
+  } catch (err) {
+    log("error", `[Together][render] 直接渲染失败（${tpl}）：${String(err?.message ?? err)}`)
     return null
   }
 }

@@ -34,6 +34,26 @@
 
 `apps/coop.js` 只做「正则取参数 → 调 `modules/coop/index.js` → 把异常交给 `safe()`」，不写业务判断。
 
+### `modules/birthday/` 的文件分工（0.3.0 起）
+
+| 文件 | 职责 |
+| --- | --- |
+| `state.js` | 日子计算，**纯函数**：`now` 由调用方注入，不碰 IO。含「下一次发生」推算、周年年数、`sent` 去重、当天名单 |
+| `store.js` | 群级读写：`readBirthday` / `writeBirthday` / `mutateBirthday` / `listGroups`，锁 key 用 `birthday:<gid>` |
+| `view.js` | 贺卡数据与立绘选择：唯一会读 miao 目录的一层，`sha1` 选角保证同人同年稳定 |
+| `text.js` | 列表、回执、贺卡文本回退 |
+| `constants.js` | 固定文案（`CARD_TIP` / `DAY_TITLES` / `SECONDARY_TITLES`），`text.js` 与 `view.js` 共用 |
+| `index.js` | 业务编排：命令入口 + `sweep({ playsOf })`，唯一会 `throw ValidationError` 的一层 |
+
+`apps/birthday.js` 同样只做参数与异常处理，另外**负责跨模块取数**：它 import `modules/coop` 的 `playsOf` / `readCoop`，把「一起玩过 N 次」经 `sweep({ playsOf })` 注入 —— 生日模块自己永远不 import 联机模块。
+
+### 日期口径（`components/time.js` + `modules/birthday/state.js`）
+
+- 一律按 Asia/Shanghai（显式 `+08:00` 偏移），只存月日不存日期对象
+- **2-29 允许登记**：平年按 03-01 计（`dateOf()` 靠 `Date.UTC` 自动进位），闰年按 02-29
+- 但 `#建群日` 这类**用户输入的完整日期**必须用 `strictDate()` 校验：2024-02-30 要报错，不能悄悄进位成 03-01
+- 周年年数 = 当前年 − 起始年；起始年当年**不算**周年
+
 ## 命令与正则
 
 - 正则的**唯一来源**是 `components/constants.js` 的 `COMMANDS`，`REG` 由它派生
@@ -52,11 +72,14 @@
 
 ## 渲染
 
-- 走 `e.runtime.render(plugin, tpl, data, { retType: "base64" })`，**只有真拿到图才回图**
-- 图挂了回同源文本，**不重试**（重试会让群里出现两张图）
+- 有 `e` 时走 `e.runtime.render(plugin, tpl, data, { retType: "base64" })`，**只有真拿到图才回图**
+- **cron 里拿不到 `e`**：走 `components/render.js` 的 `renderDirect(tpl, data)`，它直接调框架的 `lib/puppeteer/puppeteer.js`，要求 `process.cwd()` 是 bot 根
+- 图挂了回同源文本，**不重试**（重试会让群里出现两张图）；贺卡例外：没有文本兜底，发图成功才写 `sent`，让下一个整点补发
 - 出图成功 `return true`，回退文本 `return false`
 - 模板里**不能写 `{{* 注释 *}}`**（art-template 4.x 没有注释语法）
 - 模板里引用本插件资源用 `{{pluginRes}}`，引用 miao 用 `{{miaoPath}}`；**不要用 `resPath`**，框架的 `dealTpl()` 会把它覆盖成 `./resources/`
+- `sys.scale` 必须是**字符串** `style=transform:scale(x)`（照 miao `Cfg.scale()`）：传数字会展开成非法属性，缩放静默失效
+- `templateData(tpl, data)` 里业务数据**覆盖**公共默认值（`{ ...commonData(), ...data, sys }`），贺卡的 `elem` / `elemUrl` 靠这个覆盖掉联机用的 `hydro`
 
 ## 数据
 
@@ -68,7 +91,10 @@
 
 ## 定时任务
 
-- `apps/coop.js` 的 `task` 挂 `sweep`，cron 六段（秒在最前），每分钟一次
+- `apps/coop.js` 挂每分钟的 `sweep`（到期收队 + 到点提醒）；`apps/birthday.js` 挂每小时整点的 `sweep`（只在 `notifyHour` 那个整点真干活）
+- cron 六段（秒在最前）
+- 框架 `loader.js:570` 是 `await i.fnc()` **直接调用**：task 的 `fnc` **必须是函数**（`this.xxx.bind(this)`），写成方法名字符串会在真机抛 `i.fnc is not a function`。rule 的 `fnc` 才是字符串
+- task 只能在 `super()` 之后赋值（构造参数里还拿不到 `this`）
 - 框架 `startTask()` **不传 `e`**：task 的方法必须无参，发消息只能走 `globalThis.Bot.pickGroup(gid).sendMsg(...)`
 - `sweep` 里逐群 try/catch，单群失败只记日志，不能因为一个坏文件停掉整轮
 - 「先置标记再发送」：宁可丢一条提醒，也不要每分钟刷屏

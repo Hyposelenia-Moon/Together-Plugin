@@ -11,18 +11,23 @@ pnpm test                      # 等价于 node test/run.mjs
 
 单套超时默认 120 秒，可用 `TOGETHER_TEST_TIMEOUT_MS` 调；超时按**失败**计并杀掉整棵进程树。
 
-## 当前套件（0.2.0）
+## 当前套件（0.3.0）
 
 | 套件 | 验什么 |
 | --- | --- |
 | `config.test.mjs` | 配置三层：`defSet/config.yaml` 占位符、`config/config.yaml.example` 参考值、`components/config.js` 的 `DEFAULTS` 三者键与值必须一致；`yamlValue` 的转义、数值范围、坏值回退、`reloadConfig` 原地改写 |
 | `guoba-schema.test.mjs` | 锅巴面板：schema 字段与 `CONFIG_FIELDS` 一一对应、分组头在最前、数值 min/max 与 `FIELD_RANGES` 一致；`getConfigData` / `setConfigData` 的读写与**保存失败时一个字节都不写** |
-| `render-template.test.mjs` | 模板：`TPL` 里的模板都存在、能编译能渲染、没有 4.x 不认的 `{{* *}}` 注释、帮助图里只出现已实现命令、列表图能出队伍与成员、空群给引导语、`style.css` 含设计文档 §11.1 的关键色值 |
-| `smoke-imports.test.mjs` | 入口：`index.js` 导出的五个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、未实现的命令回「还没开放」而不是 `return false`、出图成功 `return true` / 回退文本 `return false` |
+| `render-template.test.mjs` | 模板：`TPL` 里的模板都存在、能编译能渲染、没有 4.x 不认的 `{{* *}}` 注释、帮助图里只出现已实现命令、列表图能出队伍与成员、空群给引导语、贺卡三套分支、`base.css` 兜底样式存在且 `style.css` 已删除 |
+| `ui-baseline.test.mjs` | UI 基线：从 miao 的 `common.css` 读出版心 600px、`.head-box .title` 36px、`.cont` 圆角与 `card-bg.png`、金 `#d3bc8e`、`.copyright` 14px、三族字体、hydro 底图，与本插件模板比对；miao 改版这里先红 |
+| `smoke-imports.test.mjs` | 入口：`index.js` 导出的五个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、未实现的命令回「还没开放」而不是 `return false`、出图成功 `return true` / 回退文本 `return false`、task 的 `fnc` 是函数 |
 | `coop-time.test.mjs` | 时间解析：三种写法、跨天跨月跨年、`02-29` 平年顺延、超 `scheduleMaxDays` 拒绝、非法输入一律报错不猜、目标里的数字与冒号不误切 |
 | `coop-state.test.mjs` | 状态机：建队与上限、一人一队、满员、上下车、队长顺延、自动解散、收车 / 解散 / 到期、提前提醒不重发、重启自愈的 30 分钟窗口 |
 | `coop-stats.test.mjs` | 统计：`done` 才计、`expired` 与解散不计、`goals` 只留前 5、`lastPlayAt` 取最大、`recent` 截断到 20 条 |
 | `coop-store.test.mjs` | 数据：原子写不留 `.tmp`、坏文件改名重建、群级锁串行、**超时后任务体不执行**、任务异常不卡死锁、`listGroups` 只认纯数字文件名 |
+| `birthday-state.test.mjs` | 日子计算：月日合法性（含 `02-29` 平年顺延 `03-01`）、「下一次发生」跨年顺延、周年年数（起始年当年不算）、登记 / 删除 / 建群日、成员表刷新只动 `joinTime`、`sent` 去重、当天名单 |
+| `birthday-store.test.mjs` | 数据：原子写、坏文件改名重建、`people` 形状校验（`people: "坏了"` 要被拒）、秒级 `joinTime` 归一、生日锁与联机锁互不阻塞、`sent` 跨天清理 |
+| `birthday-text.test.mjs` | 文案：列表排版 `12-14  样本甲  生日（还有 8 天）`、登记 / 删除 / 建群日回执、贺卡文本回退三套分支 |
+| `birthday-view.test.mjs` | 贺卡数据：立绘池只收有 `01.jpg` 的目录（跳过 `default`）、10 分钟缓存、元素白名单、`sha1` 选角同人同年稳定、单人 / 合并 / 群周年三套卡、miao 缺席降级 |
 
 不跑 puppeteer：套件只验数据形状与模板能否编译，真实排版属于真机验收。
 

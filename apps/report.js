@@ -8,7 +8,7 @@ import { PLUGIN_DSC, PLUGIN, PRIORITY, REG } from "../components/constants.js"
 import { config, moduleEnabled } from "../components/config.js"
 import { readState } from "../components/state.js"
 
-const PENDING = "周报功能还没开放（当前版本 0.2.0 只有联机可用）。"
+const PENDING = "周报功能还没开放（当前版本 0.3.0 只有联机与生日可用）。"
 
 export class TogetherReport extends AppBase {
   constructor() {

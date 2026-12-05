@@ -1,3 +1,28 @@
+# 0.3.0
+
+生日与周年模块开放：登记生日、入群周年、建群周年，当天自动发贺卡。
+
+- 新增 `modules/birthday/` 六个文件：`state.js` 日子计算（纯函数）、`store.js` 群级读写、`view.js` 贺卡数据与立绘选择、`text.js` 文案、`constants.js` 固定文案、`index.js` 业务编排
+- 新增贺卡模板 `resources/birthday/card.html`：750px 版心、左 45% 立绘 + 右 55% 信息、立绘底部 80px 渐隐、斑马行合并卡、群周年卡三套分支
+- `apps/birthday.js` 接上真实业务，并挂每小时整点的扫描任务（只在 `notifyHour` 那个整点干活）
+- `#生日`：不带参数列最近的日子（最多 10 行，按「下一次发生」升序、跨年顺延）；带日期登记（`3-14` / `1998-03-14`）；带「删除」清除
+- `#建群日 <YYYY-MM-DD>`：master 设置建群日，决定建群周年
+- 入群周年自动生效：从群成员表的 `join_time` 推，当年入群不算周年，跨年按「入群 N 周年」
+- 立绘按 `sha1(groupId + qq + year)` 取模选 miao 角色图，同人同年稳定；元素底取该角色自己的 `elem`，取不到退 `hydro`
+- 贺卡「一起玩过 N 次」由 `apps/birthday.js` 从联机 `stats` 读好经 `sweep({ playsOf })` 注入（三模块互不 import 的约定不变）
+- 发图成功才写 `sent`：图挂了下一个整点补发，不会出现「标记写了但没发出去」
+- 同一天超过 3 人合并成一张列表卡（每人一行 32px 头像 + 昵称 + 类型，不显示立绘）
+- 新增回归四套：`birthday-state`（36 项）、`birthday-store`（15 项）、`birthday-text`（20 项）、`birthday-view`（26 项）
+- `components/render.js`：新增 `renderDirect()`，走框架 puppeteer 直接截图（cron 拿不到 `e.runtime`）；`templateData()` 展开顺序改为业务数据覆盖公共默认值
+- `components/constants.js`：`#生日` / `#建群日` 转为 `ready: true`，新增 `TPL_SCALE.birthday`
+- `docs/设计文档.md`：`#生日` 列表口径统一到 §9.2（原来 §6.1 写「本月与下月」、§9.2 写「下一次发生升序」），`#组队解散` 的 recent 口径、跨模块 `playsOf` 注入方式同步订正
+
+已知限制：
+
+- 周报（0.4.0）仍是「还没开放」
+- 贺卡只验到模板渲染与三套分支截图，真机排版属于 1.0.0 验收
+- 农历生日不做（§17 待定）
+
 # 0.2.1
 
 出图 UI 底座改造：模板不再手抄 miao 的样式，改为直接引用 miao 的 `common.css` 并沿用它的 layout 结构（`.head-box` / `.cont` / `.cont-title` / `.copyright`）。

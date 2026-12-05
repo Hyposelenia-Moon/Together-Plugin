@@ -12,6 +12,7 @@ import path from "node:path"
 import template from "art-template"
 import { TPL, commonData, hasTpl, scaleAttr, templateData, tplFile } from "../components/render.js"
 import { boardData } from "../modules/coop/view.js"
+import { cardData } from "../modules/birthday/view.js"
 import { helpData, helpText } from "../resources/help/help-cfg.js"
 import { createChecker, must, pluginRoot, readText } from "./_helper.mjs"
 
@@ -58,10 +59,23 @@ const BOARD_BINDINGS = {
   "200000004": { nickname: "应急食品", uidText: "100000002", nameText: "" },
 }
 
+/** 生日贺卡的样例数据：单人卡（带年份，所以有年龄行） */
+const BIRTHDAY_SAMPLE = {
+  groupId: "100000001",
+  groupName: "测试群",
+  qq: "200000002",
+  nickname: "旅行者",
+  days: [{ type: "birthday", years: 0, age: 28 }],
+  person: { md: "03-14", year: 1998, joinTime: 1_700_000_000 },
+  now: 1_800_000_000_000,
+  plays: 12,
+}
+
 /** 模板 → 数据（新增模板时这里也要加一行，否则下面的遍历会漏掉它） */
 const DATA = {
   "help/help": () => helpData("coop"),
   "coop/board": () => boardData(BOARD_SAMPLE, { groupName: "测试群", bindings: BOARD_BINDINGS, now: 1_800_000_000_000 }),
+  "birthday/card": () => cardData(BIRTHDAY_SAMPLE),
 }
 
 /**
@@ -155,9 +169,11 @@ check("帮助图渲染结果里有每条 ready 命令与页脚", () => {
 check("帮助图只列本版本已实现的命令（不许宣传还没做的）", () => {
   const data = helpData("coop")
   const titles = data.helpGroups.flatMap(g => g.list).map(i => i.title)
-  const pending = ["#生日 [日期 | 删除]", "#建群日 <YYYY-MM-DD>", "#周报"]
+  const pending = ["#周报"]
   const leaked = pending.filter(t => titles.includes(t))
   must(leaked.length === 0, `帮助图里混进了未实现的命令：${leaked.join("、")}`)
+  /** 反过来：0.3.0 做完了生日，帮助图里就该有它 */
+  must(titles.includes("#生日 [日期 | 删除]"), "生日已实现，帮助图里应该有它")
 })
 
 check("联机列表图渲染出队伍、成员与页脚", () => {
