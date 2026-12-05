@@ -20,22 +20,39 @@ const chains = new Map()
  *
  * 超时不抛错而是让调用方自己决定：拿到 `{ok:false}` 说明没抢到锁。
  * 直接 reject 会让上层忘写 catch 就变成未处理拒绝。
+ *
+ * 超时**不释放锁**：抢到的那个任务还在跑，后来者继续排队才是对的。
+ * `task-failed` 与 `lock-timeout` 分开报，上层才能给出不同的话（一个是「稍后再试」，一个是真出错）。
  */
 export function withLock(key, task, { waitMs = LIMITS.lockWaitMs } = {}) {
   const previous = chains.get(key) ?? Promise.resolve()
   let release
-  const current = new Promise(resolve => (release = resolve))
-  chains.set(key, previous.then(() => current))
+  const gate = new Promise(resolve => (release = resolve))
 
-  const run = previous.then(task).finally(() => {
+  /** 队尾：后来者等它，它自己等 gate（当前任务做完才放行） */
+  const tail = previous.then(() => gate)
+  chains.set(key, tail)
+
+  const settled = previous.then(task).then(
+    value => ({ ok: true, value }),
+    err => ({ ok: false, reason: "task-failed", error: err }),
+  )
+
+  /** 无论成败都要放行队尾，否则这个 key 的锁会永久卡住 */
+  const cleanup = settled.then(result => {
     release()
-    if (chains.get(key) === current) chains.delete(key)
+    if (chains.get(key) === tail) chains.delete(key)
+    return result
   })
 
-  const timeout = new Promise(resolve =>
-    setTimeout(() => resolve({ ok: false, reason: "lock-timeout" }), waitMs).unref?.(),
-  )
-  return Promise.race([run.then(value => ({ ok: true, value })), timeout])
+  /** 任务正常结束就把计时器清掉，别让每次调用都留一个 10s 的定时器 */
+  let timer
+  const timeout = new Promise(resolve => {
+    timer = setTimeout(() => resolve({ ok: false, reason: "lock-timeout" }), waitMs)
+    timer.unref?.()
+  })
+
+  return Promise.race([cleanup, timeout]).finally(() => clearTimeout(timer))
 }
 
 /** 原子写：临时文件 → fsync → rename；失败清理临时文件 */

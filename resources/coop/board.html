@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{title}}</title>
+  <link rel="stylesheet" type="text/css" href="{{pluginRes}}common/style.css" />
+  <style>
+    body {
+      transform: scale({{renderScale}});
+      transform-origin: 0 0;
+    }
+    .board-head {
+      padding: 16px 20px 12px;
+    }
+    .board-head .title {
+      color: var(--tg-gold);
+      font-size: 20px;
+      letter-spacing: 1px;
+    }
+    .board-head .sub {
+      color: var(--tg-muted);
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .team + .team {
+      margin-top: 10px;
+    }
+    .card + .card {
+      margin-top: 10px;
+    }
+    /* 成员行铺满卡片宽度（照 miao 的表格），只在两侧留 15px 内边距 */
+    .team .card-body {
+      padding: 0;
+    }
+    .team .member {
+      padding: 6px 15px;
+    }
+    .team-title {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .team-title .id {
+      color: var(--tg-gold);
+      font-size: 15px;
+      font-family: Number, sans-serif;
+    }
+    .team-title .goal {
+      color: #fff;
+      font-size: 15px;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .team-title .badge {
+      flex: none;
+      font-size: 11px;
+      color: var(--tg-gold);
+      background: rgba(211, 188, 142, 0.14);
+      border-radius: 4px;
+      padding: 2px 6px;
+    }
+    .team-title .badge.full {
+      color: var(--tg-red);
+      background: rgba(232, 86, 86, 0.14);
+    }
+    .team-meta {
+      color: var(--tg-muted);
+      font-size: 11px;
+      padding: 2px 0 0;
+    }
+    .member {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .member .avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(211, 188, 142, 0.25);
+      color: var(--tg-gold);
+      font-size: 11px;
+      line-height: 24px;
+      text-align: center;
+      flex: none;
+    }
+    .member .nick {
+      color: #fff;
+      font-size: 12px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .member .owner-tag {
+      flex: none;
+      color: var(--tg-gold);
+      font-size: 10px;
+      border: 1px solid rgba(211, 188, 142, 0.5);
+      border-radius: 3px;
+      padding: 0 3px;
+    }
+    .member .uid {
+      flex: none;
+      color: var(--tg-muted);
+      font-size: 11px;
+      font-family: Number, sans-serif;
+    }
+    .member .game {
+      flex: none;
+      color: var(--tg-gold);
+      font-size: 11px;
+      opacity: 0.9;
+    }
+    .empty-seat {
+      color: var(--tg-muted);
+      font-size: 11px;
+      padding: 6px 15px 10px;
+    }
+    .empty-seat .join {
+      color: var(--tg-green);
+      font-family: Number, sans-serif;
+    }
+    .empty-board {
+      padding: 30px 20px;
+      text-align: center;
+      color: var(--tg-muted);
+      font-size: 13px;
+      line-height: 1.8;
+    }
+    .board-tip {
+      color: var(--tg-muted);
+      font-size: 11px;
+      padding: 10px 8px 4px;
+      text-align: center;
+    }
+    .foot {
+      color: var(--tg-muted);
+      font-size: 10px;
+      text-align: center;
+      padding: 8px 0 14px;
+    }
+  </style>
+</head>
+<body{{if cardBg}} style="--tg-card-bg: url('{{cardBg}}')"{{/if}}>
+  <div class="container" id="container">
+    {{if empty}}
+    <div class="card">
+      <div class="card-title board-head">
+        <div class="title">联机 · {{groupName}}</div>
+        <div class="sub">{{summaryText}}</div>
+      </div>
+      <div class="card-body">
+        <div class="empty-board">{{emptyTip}}</div>
+      </div>
+      <div class="card-footer foot">Created By {{yunzaiName}} {{yunzaiVersion}} &amp; Together-Plugin {{version}}</div>
+    </div>
+    {{else}}
+    <div class="card">
+      <div class="card-title board-head">
+        <div class="title">联机 · {{groupName}}</div>
+        <div class="sub">{{summaryText}}</div>
+      </div>
+    </div>
+    {{each teams team}}
+    <div class="card team">
+      <div class="card-title board-head">
+        <div class="team-title">
+          <span class="id">#{{team.id}}</span>
+          <span class="goal">{{team.goal}}</span>
+          <span class="badge{{if team.full}} full{{/if}}">{{team.badge}}</span>
+        </div>
+        <div class="team-meta">{{team.timeText}} · {{team.count}}/{{team.capacity}} 人</div>
+      </div>
+      <div class="card-body">
+        {{each team.members member}}
+        <div class="row member">
+          <div class="avatar">{{member.initial}}</div>
+          <div class="nick">{{member.nickname}}</div>
+          {{if member.isOwner}}<span class="owner-tag">车头</span>{{/if}}
+          {{if member.uidText}}<div class="uid">{{member.uidText}}</div>{{/if}}
+          {{if member.nameText}}<div class="game">{{member.nameText}}</div>{{/if}}
+        </div>
+        {{/each}}
+        {{if team.empty}}
+        <div class="empty-seat">还差 {{team.empty}} 人 · <span class="join">{{team.joinHint}}</span></div>
+        {{/if}}
+      </div>
+    </div>
+    {{/each}}
+    <div class="card">
+      <div class="board-tip">{{tip}}</div>
+      <div class="card-footer foot">Created By {{yunzaiName}} {{yunzaiVersion}} &amp; Together-Plugin {{version}}</div>
+    </div>
+    {{/if}}
+  </div>
+</body>
+</html>

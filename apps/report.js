@@ -1,14 +1,14 @@
 /**
  * `#周报` —— 群周报入口
  *
- * 0.1.0 只挂入口，采集与出图在 0.4.0 补。
+ * 0.4.0 之前只挂入口：命中回「还没开放」并 `return true`（不能 `return false`，那等于没处理）。
  */
 import { AppBase } from "../components/base.js"
 import { PLUGIN_DSC, PLUGIN, PRIORITY, REG } from "../components/constants.js"
 import { config, moduleEnabled } from "../components/config.js"
 import { readState } from "../components/state.js"
 
-const PENDING = "周报功能还没开放（当前版本 0.1.0 只有帮助与开关）。"
+const PENDING = "周报功能还没开放（当前版本 0.2.0 只有联机可用）。"
 
 export class TogetherReport extends AppBase {
   constructor() {

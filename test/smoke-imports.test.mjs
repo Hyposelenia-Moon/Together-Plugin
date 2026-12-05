@@ -132,15 +132,15 @@ check("三个模块都在 MODULES 里，且每个模块的开关命令都 ready"
   must(same(MODULES, ["coop", "birthday", "report"]), `MODULES 应为 coop/birthday/report，实际 ${MODULES.join("、")}`)
   for (const key of ["coopSwitch", "birthdaySwitch", "reportSwitch"]) {
     const c = COMMANDS.find(x => x.key === key)
-    must(c?.ready, `${key} 应标记为 ready（0.1.0 就能用）`)
+    must(c?.ready, `${key} 应标记为 ready`)
   }
 })
 
 await check("未实现的命令会被拒绝而不是静默放行（不能 return false）", async () => {
-  const inst = new apps.TogetherCoop()
-  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#组队 周本" }
+  const inst = new apps.TogetherBirthday()
+  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#生日" }
   sent.length = 0
-  const out = await inst.coopBoard()
+  const out = await inst.birthdayList()
   must(out !== false, "未实现时不该 return false（那会把命令让给别的插件）")
   must(sent.length === 1, `应回一条消息，实际回了 ${sent.length} 条`)
   must(/还没开放/.test(String(sent[0])), `应回「还没开放」，实际：${sent[0]}`)
@@ -208,6 +208,29 @@ await check("resources/help/help-cfg.js 能单独 import（帮助文案不依赖
   must(typeof help.helpText === "function", "缺 helpText")
   const data = help.helpData("coop")
   must(Array.isArray(data.helpGroups) && data.helpGroups.length > 0, "helpData 的分组是空的")
+})
+
+check("定时任务的 fnc 是函数而不是方法名（框架是 await i.fnc() 直接调）", () => {
+  /**
+   * 框架 `loader.js:570` 写的是 `await i.fnc()`：task 的 `fnc` 必须是函数。
+   * 只有 rule 的 `fnc` 才是方法名字符串 —— 这两者写混了，真机启动时不报错，
+   * 等到点第一次触发才抛 `i.fnc is not a function`，套件里必须提前钉住。
+   */
+  const inst = new apps.TogetherCoop()
+  const tasks = Array.isArray(inst.task) ? inst.task : [inst.task]
+  must(tasks.length > 0, "联机 app 应挂一个定时任务")
+  for (const task of tasks) {
+    must(typeof task.fnc === "function", `task.fnc 应是函数，实际 ${typeof task.fnc}（${task.name}）`)
+    must(typeof task.cron === "string" && task.cron.trim().split(/\s+/).length === 6, `cron 应是六段（秒在最前），实际 ${task.cron}`)
+    must(typeof task.name === "string" && task.name.length > 0, "task 应有名字，否则日志里看不出来是谁在跑")
+  }
+})
+
+check("定时任务的 fnc 不依赖 e（cron 拿不到事件）", () => {
+  const inst = new apps.TogetherCoop()
+  const tasks = Array.isArray(inst.task) ? inst.task : [inst.task]
+  /** 绑定后的函数不接收参数；这里只验签名，不真跑扫描 */
+  for (const task of tasks) must(task.fnc.length === 0, `task.fnc 不该声明参数，实际 ${task.fnc.length} 个`)
 })
 
 check("仓库里没有残留的临时/脏文件（data/ 与 config/config.yaml 不入库）", () => {

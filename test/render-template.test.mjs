@@ -11,15 +11,68 @@ import fs from "node:fs"
 import path from "node:path"
 import template from "art-template"
 import { TPL, commonData, hasTpl, tplFile } from "../components/render.js"
+import { boardData } from "../modules/coop/view.js"
 import { helpData, helpText } from "../resources/help/help-cfg.js"
 import { createChecker, must, pluginRoot, readText } from "./_helper.mjs"
 
 const { check, finish } = createChecker("渲染模板")
 
+/** 联机列表图的样例数据：两队（一立即、一预约），两人 */
+const BOARD_SAMPLE = {
+  schema: 1,
+  group: "100000001",
+  nextId: 3,
+  teams: [
+    {
+      id: 1,
+      goal: "周本·雷电",
+      kind: "now",
+      startAt: 1_800_000_000_000,
+      createdAt: 1_800_000_000_000,
+      expireAt: 1_800_007_200_000,
+      status: "recruiting",
+      owner: "200000002",
+      capacity: 4,
+      members: [{ qq: "200000002", at: 1_800_000_000_000 }],
+    },
+    {
+      id: 2,
+      goal: "深渊 12 层",
+      kind: "scheduled",
+      startAt: 1_800_003_600_000,
+      createdAt: 1_800_000_000_000,
+      expireAt: 1_800_010_800_000,
+      status: "full",
+      owner: "200000003",
+      capacity: 2,
+      members: [{ qq: "200000003", at: 1_800_000_000_000 }, { qq: "200000004", at: 1_800_000_100_000 }],
+    },
+  ],
+  recent: [],
+  stats: {},
+}
+
+const BOARD_BINDINGS = {
+  "200000002": { nickname: "旅行者", uidText: "100000001", nameText: "荧" },
+  "200000003": { nickname: "派蒙", uidText: "未绑定", nameText: "" },
+  "200000004": { nickname: "应急食品", uidText: "100000002", nameText: "" },
+}
+
 /** 模板 → 数据（新增模板时这里也要加一行，否则下面的遍历会漏掉它） */
 const DATA = {
   "help/help": () => helpData("coop"),
+  "coop/board": () => boardData(BOARD_SAMPLE, { groupName: "测试群", bindings: BOARD_BINDINGS, now: 1_800_000_000_000 }),
 }
+
+/**
+ * art-template 默认转义 `< > & " '`，所以「命令串 `#组队结束 <编号>` 有没有出现在图里」
+ * 不能直接 `includes` —— 得先把渲染结果里的数字实体还原回字符再比。
+ */
+const unescapeHtml = html =>
+  String(html).replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+
+/** 渲染一个模板并还原实体（断言正文内容时用） */
+const renderText = tpl => unescapeHtml(template.render(fs.readFileSync(tplFile(tpl), "utf8"), { ...DATA[tpl](), ...commonData() }))
 
 check("TPL 里列出的模板文件都存在", () => {
   const missing = Object.values(TPL).filter(tpl => !hasTpl(tpl))
@@ -54,8 +107,7 @@ check("模板能编译并渲染出 HTML", () => {
 })
 
 check("帮助图渲染结果里有每条 ready 命令与页脚", () => {
-  const tpl = TPL.help
-  const html = template.render(fs.readFileSync(tplFile(tpl), "utf8"), { ...helpData("coop"), ...commonData() })
+  const html = renderText(TPL.help)
   const data = helpData("coop")
   const all = data.helpGroups.flatMap(g => g.list)
   must(all.length > 0, "帮助数据里一条命令都没有")
@@ -67,9 +119,32 @@ check("帮助图渲染结果里有每条 ready 命令与页脚", () => {
 check("帮助图只列本版本已实现的命令（不许宣传还没做的）", () => {
   const data = helpData("coop")
   const titles = data.helpGroups.flatMap(g => g.list).map(i => i.title)
-  const pending = ["#组队结束 <编号>", "#组队解散 <编号>", "#组队 [目标] [时间]", "#上车 [编号]", "#下车 [编号]", "#生日 [日期 | 删除]", "#建群日 <YYYY-MM-DD>", "#周报"]
+  const pending = ["#生日 [日期 | 删除]", "#建群日 <YYYY-MM-DD>", "#周报"]
   const leaked = pending.filter(t => titles.includes(t))
   must(leaked.length === 0, `帮助图里混进了未实现的命令：${leaked.join("、")}`)
+})
+
+check("联机列表图渲染出队伍、成员与页脚", () => {
+  const tpl = TPL.coop
+  must(hasTpl(tpl), `${tpl} 模板不存在`)
+  const html = renderText(tpl)
+  for (const team of DATA[tpl]().teams) {
+    must(html.includes(team.goal), `列表图里没有队伍 ${team.goal}`)
+    for (const member of team.members) must(html.includes(member.nickname), `列表图里没有成员 ${member.nickname}`)
+  }
+  must(html.includes("Created By"), "列表图缺少页脚")
+  must(!/\{\{[^}]*\}\}/.test(html), "列表图渲染后仍有未替换的 {{…}} 占位符")
+})
+
+check("联机列表图空群时给引导语而不是空白", () => {
+  const empty = boardData({ schema: 1, group: "1", nextId: 1, teams: [], recent: [], stats: {} }, { groupName: "空群" })
+  must(empty.empty === true, "空群应标记 empty")
+  const html = unescapeHtml(
+    template.render(fs.readFileSync(tplFile(TPL.coop), "utf8"), { ...empty, ...commonData() }),
+  )
+  must(html.includes(empty.emptyTip), "空群列表图里没有引导语")
+  /** 判 body 里的队伍卡（CSS 里也有 `.team` 选择器，不能拿类名直接判） */
+  must(!html.includes('class="card team"'), "空群不该渲染出队伍块")
 })
 
 check("帮助文本回退包含同样的命令（图挂了也得看得到）", () => {

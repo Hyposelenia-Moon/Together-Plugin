@@ -20,6 +20,20 @@
 
 三个业务模块（coop / birthday / report）互不 import，跨模块数据一律经 `apps/` 传。
 
+### `modules/coop/` 的文件分工（0.2.0 起）
+
+| 文件 | 职责 |
+| --- | --- |
+| `state.js` | 状态机，**纯函数**：`now` 由调用方注入，不碰 IO，不 import store |
+| `store.js` | 群级读写：`readCoop` / `writeCoop` / `mutateCoop`（拿锁）/ `listGroups` |
+| `stats.js` | 收队统计与 `recent`，只有 `done` 计战绩 |
+| `view.js` | 列表图的 view model，只做数据不做文案判断 |
+| `text.js` | 回执与文本回退，所有面向用户的句子都在这里 |
+| `constants.js` | 固定文案（空状态、提示语），`text.js` 与 `view.js` 共用 |
+| `index.js` | 业务编排：命令入口 + `sweep()`，唯一会 `throw ValidationError` 的一层 |
+
+`apps/coop.js` 只做「正则取参数 → 调 `modules/coop/index.js` → 把异常交给 `safe()`」，不写业务判断。
+
 ## 命令与正则
 
 - 正则的**唯一来源**是 `components/constants.js` 的 `COMMANDS`，`REG` 由它派生
@@ -47,6 +61,17 @@
 ## 数据
 
 写入统一走 `components/json-file.js`：群级锁串行（10s 超时）、`*.tmp` → fsync → rename、坏文件改名 `*.broken-<时间戳>` 后重建。
+
+- `withLock` 的**超时不会释放锁**：抢到锁的任务还在跑，提前放掉等于没锁。超时只让调用方拿到 `lock-timeout`
+- 任务体抛错归 `task-failed` 并把原始错误带出来，业务层据此区分「真 bug」与「业务拒绝」
+- `mutateCoop` 的任务体返回 `{ data, result }`，**只有 `result.changed` 为真才落盘**（只读操作不该产生文件）
+
+## 定时任务
+
+- `apps/coop.js` 的 `task` 挂 `sweep`，cron 六段（秒在最前），每分钟一次
+- 框架 `startTask()` **不传 `e`**：task 的方法必须无参，发消息只能走 `globalThis.Bot.pickGroup(gid).sendMsg(...)`
+- `sweep` 里逐群 try/catch，单群失败只记日志，不能因为一个坏文件停掉整轮
+- 「先置标记再发送」：宁可丢一条提醒，也不要每分钟刷屏
 
 ## 测试
 

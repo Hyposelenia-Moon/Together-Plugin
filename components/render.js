@@ -19,12 +19,13 @@ import { pluginVersion, yunzaiName, yunzaiVersion } from "./version.js"
 /**
  * 模板名（相对 resources/），与 resources/<dir>/<file>.html 一一对应
  *
- * 只列**本版本真的有模板**的：0.1.0 只有帮助图，
- * 0.2.0 / 0.3.0 / 0.4.0 会依次补上 `coop/board`、`birthday/card`、`report/weekly`。
+ * 只列**本版本真的有模板**的：0.2.0 有帮助图与联机列表图，
+ * 0.3.0 / 0.4.0 会依次补上 `birthday/card`、`report/weekly`。
  * `test/render-template.test.mjs` 会逐个编译这里列出的模板，加一条就得有一份能编译的 html。
  */
 export const TPL = {
   help: "help/help",
+  coop: "coop/board",
 }
 
 /** 模板文件是否存在（测试与降级判断用，不触发渲染） */
