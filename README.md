@@ -58,18 +58,16 @@
 
 ### 更新
 
-本插件**不自带更新命令**，直接用框架的通用插件更新：
-
 | 命令 | 权限 | 说明 |
 | --- | --- | --- |
-| `#更新Together-Plugin` | master | 更新本插件 |
+| `#更新联机` | master | 更新本插件，等价于 `#更新Together-Plugin` |
 
-`git pull`、`package.json` 变了才装依赖、失败分类提示、更新完自动重启，全部由框架 `plugins/other/update.js` 负责。
+只是框架更新命令的简写，**不额外实现一套更新逻辑**：`git pull`、`package.json` 变了才装依赖、失败分类提示、更新完自动重启，全部复用框架 `plugins/other/update.js`。
 
-注意框架是按**目录名**找仓库的（依次试 `plugins/<名>/.git`、`<名>-Plugin/.git`、`<名>-plugin/.git`），所以：
-
-- 部署目录必须叫 `Together-Plugin` 且本身是 git 仓库，否则框架会静默 `return false`（表现为「发出去没反应」）
-- `#更新联机` 这类简写**不做**：要认它就得在本插件里再加一层转发，与「不自带更新逻辑」冲突
+- 三种写法都认：`#更新联机` / `#更新Together-Plugin` / `#更新together-plugin`，且必须整串匹配（`#更新联机 强制` 不接，交回框架处理）
+- 优先级 3000，排在 Atlas-Plugin 的 `^#(.+)$` 兜底（默认 10000）之前——否则消息会被它接走又不认识，表现成「发出去没反应」
+- 本插件目录不是 git 仓库时回一句人话，不会静默
+- 部署时请用 `git clone` 放进 `<bot根>/plugins/`（直接复制目录不会有 `.git`，框架就更新不了）
 
 ## 配置
 
@@ -96,10 +94,11 @@ data/report/<群号>.json      群周报（0.4.0）
 
 ```
 index.js                入口：生成配置 → 建数据目录 → 加载 apps/
-apps/                   命令入口（coop / birthday / report / help / admin）
+apps/                   命令入口（coop / birthday / report / help / admin / update）
 components/             配置、常量、渲染、字体、版本、日志、JSON 读写、群级开关
 modules/coop/           联机业务：状态机、数据读写、统计、列表图数据、文案
 modules/birthday/       生日业务：日子计算、数据读写、贺卡数据与立绘、文案
+modules/update/         更新转发：换插件名后交给框架，不实现更新
 defSet/config.yaml      锅巴配置模板
 guoba.support.js        锅巴接入入口 → guoba/
 resources/coop/         组队列表图模板

@@ -1,13 +1,11 @@
 # 0.3.3
 
-撤掉 0.3.1 的更新简写：本插件不再注册任何更新命令，更新一律走框架的通用插件更新。
+部署目录改为 `git clone` 布局，`#更新联机` 在真机上真正可用。
 
-- 删除 `apps/update.js`（`TogetherUpdate`）、`modules/update/`、`UPDATE_PRIORITY`
-- 删除命令 `#更新联机`（以及 `#更新Together-Plugin` / `#更新together-plugin` 两个别名），`COMMANDS` 回到 13 条
-- 删除回归 `update-alias`
-- `resources/help/help-cfg.js`：第四组回到「帮助」，只放 `#联机帮助` 一条
-- 更新方式改为框架原生：`#更新Together-Plugin`（`plugins/other/update.js`）
-- 注意：框架按目录名找仓库，部署目录必须叫 `Together-Plugin` 且本身是 git 仓库，否则框架静默 `return false`，表现为「发出去没反应」
+- `#更新联机` 本身没有改动（0.3.1 的实现保留）：转发给框架 `plugins/other/update.js` 的逻辑不变
+- 真正的问题在部署侧：`<bot根>/plugins/Together-Plugin` 原来是复制进去的普通目录，没有 `.git`，框架 `getPlugin()` 查不到就静默 `return false`，表现为「发出去没反应」
+- 现已删除旧目录并 `git clone` 到同一位置，`.git` 就位，框架能识别为可更新插件
+- 运行时文件未受影响：`config/config.yaml` 与 `data/coop/*.json` 都在 `.gitignore` 里，克隆后从备份还原
 
 # 0.3.2
 
@@ -20,6 +18,18 @@
 - 引导文案跟着改：联机列表图页脚与生日贺卡页脚的「#组队帮助 / #生日帮助」→「#联机帮助」
 - 测试：`smoke-imports` 的示例串与帮助回退用例改用 `#联机帮助`；`render-template` 的「两页副标题不同」换成「单页包含全部四组」
 - `#组队帮助` / `#生日帮助` **不再保留别名**，发出去会落到别的插件（或没有响应）
+
+# 0.3.1
+
+更新简写：`#更新联机` 直接更新本插件，并保证不被别的插件的兜底规则接走。
+
+- 新增 `apps/update.js`（`TogetherUpdate`）：**只转发不实现**，git / 依赖安装 / 失败分类 / 自动重启全部复用框架 `plugins/other/update.js`
+- 新增 `modules/update/index.js`：`forwardUpdate()` 用 `Object.create(e)` 造影子事件，只把 `msg` 换成 `#更新Together-Plugin`，不改原事件
+- `#更新联机` 与 `#更新Together-Plugin` / `#更新together-plugin` 三种写法都认，且整串匹配（`#更新联机 强制` 不接，交回框架）
+- 新增 `UPDATE_PRIORITY = 3000`：排在 Atlas-Plugin 的 `^#(.+)$` 兜底（默认 10000）与三条模块命令（4000）之前，避免消息被接走却不认识
+- 本插件目录不是 git 仓库时回人话并给解法，不再像框架那样静默 `return false`
+- 新增回归 `update-alias`（9 项）：正则边界、转发串、优先级、影子事件不污染原事件、非仓库目录的报错文案
+- `resources/help/help-cfg.js`：帮助图新增「运维」分组
 
 # 0.3.0
 

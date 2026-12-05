@@ -6,12 +6,12 @@
  */
 import { COMMANDS, PLUGIN_TITLE } from "../../components/constants.js"
 
-/** 帮助图分四组：三个业务模块 + 帮助 */
+/** 帮助图分四组：三个业务模块 + 帮助与运维 */
 const GROUPS = [
   { module: "coop", title: "联机" },
   { module: "birthday", title: "生日与周年" },
   { module: "report", title: "群周报" },
-  { module: "meta", title: "帮助" },
+  { module: "meta", title: "帮助与运维" },
 ]
 
 /**
@@ -23,8 +23,8 @@ const GROUPS = [
 const moduleOf = cmd => {
   if (cmd.key.startsWith("coop")) return "coop"
   if (cmd.key.startsWith("birthday") || cmd.key === "founding") return "birthday"
-  /** 帮助命令不隶属于任何业务模块，单独一组放最后 */
-  if (cmd.key === "helpSelf") return "meta"
+  /** 帮助与更新都是「命令之外」的命令，合成一组放最后 */
+  if (cmd.key === "helpSelf" || cmd.key.startsWith("update")) return "meta"
   return "report"
 }
 
