@@ -31,5 +31,25 @@ export const fontUrls = () => ({
   fontDisplay: fontUrl("display"),
 })
 
+/**
+ * `@font-face` 声明串（miao 不在场时为空串）
+ *
+ * miao 在场时**不必**自己声明：模板 link 的是 miao 的 `common.css`，里面三族都声明好了。
+ * 这个函数只服务于「miao 的 common.css 在、字体文件也在，但想让页面用我们自己的字体族名」的场景，
+ * 以及本插件的 base.css 兜底。默认返回空串。
+ */
+export const fontFaceCss = () => {
+  const urls = fontUrls()
+  const rules = [
+    ["Together-Number", urls.fontNumber],
+    ["Together-Display", urls.fontDisplay],
+    ["Together-Body", urls.fontBody],
+  ]
+  return rules
+    .filter(([, url]) => url)
+    .map(([family, url]) => `@font-face{font-family:"${family}";src:url("${url}") format("woff");font-display:swap;}`)
+    .join("\n")
+}
+
 /** miao 是否可用：任何一张底图能读到就算在 */
 export const miaoAvailable = () => Boolean(toUrl(path.join(miaoResDir(), "common", "cont", "card-bg.png")))

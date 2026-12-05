@@ -3,51 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <title>{{title}}</title>
-  <link rel="stylesheet" type="text/css" href="{{pluginRes}}common/style.css" />
+  {{if miaoReady}}
+  <link rel="preload" href="{{fontBody}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontNumber}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontDisplay}}" as="font" type="font/woff" crossorigin />
+  {{/if}}
+  <link rel="stylesheet" type="text/css" href="{{cssHref}}" />
   <style>
+    /* 只写 miao 没管、本页独有的排版；其余一律沿用 miao 的 common.css（§11.1） */
     body {
-      transform: scale({{renderScale}});
-      transform-origin: 0 0;
+      background-color: #0d1117;
     }
-    .board-head {
-      padding: 16px 20px 12px;
+    .container {
+      padding-bottom: 0;
     }
-    .board-head .title {
-      color: var(--tg-gold);
-      font-size: 20px;
-      letter-spacing: 1px;
+    /* 卡片加一圈细描边（照 Meta-Plugin 的 .card：`border: 1px solid var(--line)`），
+       miao 的 .cont 本身只有 box-shadow，在深色底图上边界会糊掉 */
+    .cont {
+      border: 1px solid rgba(255, 255, 255, 0.16);
     }
-    .board-head .sub {
-      color: var(--tg-muted);
-      font-size: 12px;
-      margin-top: 6px;
+    /* 卡内分节标题左侧挂一条金色竖线（照 Meta 的 .card-title） */
+    .cont-title {
+      border-left: 4px solid #d3bc8e;
     }
-    .team + .team {
-      margin-top: 10px;
+    .head-box .label span {
+      color: #d3bc8e;
     }
-    .card + .card {
-      margin-top: 10px;
-    }
-    /* 成员行铺满卡片宽度（照 miao 的表格），只在两侧留 15px 内边距 */
-    .team .card-body {
-      padding: 0;
-    }
-    .team .member {
-      padding: 6px 15px;
-    }
+    /* 队伍卡：标题条里放编号 + 目标，右侧挂状态徽标 */
     .team-title {
       display: flex;
       align-items: baseline;
       gap: 10px;
     }
     .team-title .id {
-      color: var(--tg-gold);
-      font-size: 15px;
-      font-family: Number, sans-serif;
+      font-family: {{fontFamily}};
+      color: #d3bc8e;
+      flex: none;
     }
     .team-title .goal {
-      color: #fff;
-      font-size: 15px;
       flex: 1;
       min-width: 0;
       overflow: hidden;
@@ -56,146 +49,190 @@
     }
     .team-title .badge {
       flex: none;
-      font-size: 11px;
-      color: var(--tg-gold);
+      font-size: 12px;
+      color: #d3bc8e;
       background: rgba(211, 188, 142, 0.14);
       border-radius: 4px;
-      padding: 2px 6px;
+      padding: 1px 6px;
+      font-weight: normal;
     }
     .team-title .badge.full {
-      color: var(--tg-red);
+      color: #e85656;
       background: rgba(232, 86, 86, 0.14);
     }
-    .team-meta {
-      color: var(--tg-muted);
-      font-size: 11px;
-      padding: 2px 0 0;
+    .team-title .meta {
+      margin-left: auto;
+      flex: none;
+      color: #aaa;
+      font-size: 12px;
+      font-weight: normal;
     }
-    .member {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    /* 成员行：照 miao 的 .cont-table 斑马行，48px 圆头像 */
+    .cont-table .td {
+      padding: 6px 15px;
+      vertical-align: middle;
     }
-    .member .avatar {
-      width: 24px;
-      height: 24px;
+    .member-face {
+      width: 48px;
+      height: 48px;
       border-radius: 50%;
-      background: rgba(211, 188, 142, 0.25);
-      color: var(--tg-gold);
-      font-size: 11px;
-      line-height: 24px;
+      border: 2px solid #fff;
+      box-shadow: 1px 1px 3px 0 #000;
+      background-color: rgba(211, 188, 142, 0.25);
+      background-size: cover;
+      background-position: center;
+      color: #d3bc8e;
+      font-size: 20px;
+      line-height: 44px;
       text-align: center;
       flex: none;
     }
-    .member .nick {
+    .member-face.fallback {
+      line-height: 44px;
+    }
+    .member-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .member-line .nick {
+      font-size: 16px;
       color: #fff;
-      font-size: 12px;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .member .owner-tag {
+    .member-line .owner-tag {
       flex: none;
-      color: var(--tg-gold);
-      font-size: 10px;
+      color: #d3bc8e;
+      font-size: 12px;
       border: 1px solid rgba(211, 188, 142, 0.5);
       border-radius: 3px;
-      padding: 0 3px;
+      padding: 0 4px;
     }
-    .member .uid {
+    .member-line .uid {
       flex: none;
-      color: var(--tg-muted);
-      font-size: 11px;
-      font-family: Number, sans-serif;
+      margin-left: auto;
+      color: #aaa;
+      font-size: 14px;
     }
-    .member .game {
+    .member-line .game {
       flex: none;
-      color: var(--tg-gold);
-      font-size: 11px;
-      opacity: 0.9;
+      color: #d3bc8e;
+      font-size: 14px;
     }
     .empty-seat {
-      color: var(--tg-muted);
-      font-size: 11px;
-      padding: 6px 15px 10px;
+      color: #aaa;
+      font-size: 14px;
+      padding: 8px 15px;
     }
     .empty-seat .join {
-      color: var(--tg-green);
-      font-family: Number, sans-serif;
+      color: #d3bc8e;
     }
-    .empty-board {
-      padding: 30px 20px;
-      text-align: center;
-      color: var(--tg-muted);
-      font-size: 13px;
-      line-height: 1.8;
+    .recent .cont-body {
+      padding: 6px 15px;
     }
-    .board-tip {
-      color: var(--tg-muted);
-      font-size: 11px;
-      padding: 10px 8px 4px;
-      text-align: center;
+    .recent-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      padding: 3px 0;
     }
-    .foot {
-      color: var(--tg-muted);
-      font-size: 10px;
-      text-align: center;
-      padding: 8px 0 14px;
+    .recent-line .goal {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .recent-line .label {
+      flex: none;
+      color: #aaa;
+    }
+    .recent-line .when {
+      flex: none;
+      color: #aaa;
+    }
+    .notice {
+      padding: 12px 5px 5px;
     }
   </style>
 </head>
-<body{{if cardBg}} style="--tg-card-bg: url('{{cardBg}}')"{{/if}}>
-  <div class="container" id="container">
+<body class="elem-{{elem}} default-mode" {{sys.scale}}>
+  <div class="container elem-bg" id="container">
+    <div class="head-box">
+      <div class="title">{{title}}
+        <div class="label">{{groupName}} · <span>{{summaryText}}</span></div>
+      </div>
+    </div>
+
     {{if empty}}
-    <div class="card">
-      <div class="card-title board-head">
-        <div class="title">联机 · {{groupName}}</div>
-        <div class="sub">{{summaryText}}</div>
+    <div class="cont">
+      <div class="cont-title">暂无队伍</div>
+      <div class="cont-body">
+        <div class="empty-seat">{{emptyTip}}</div>
       </div>
-      <div class="card-body">
-        <div class="empty-board">{{emptyTip}}</div>
-      </div>
-      <div class="card-footer foot">Created By {{yunzaiName}} {{yunzaiVersion}} &amp; Together-Plugin {{version}}</div>
     </div>
     {{else}}
-    <div class="card">
-      <div class="card-title board-head">
-        <div class="title">联机 · {{groupName}}</div>
-        <div class="sub">{{summaryText}}</div>
-      </div>
-    </div>
     {{each teams team}}
-    <div class="card team">
-      <div class="card-title board-head">
+    <div class="cont team">
+      <div class="cont-title">
         <div class="team-title">
           <span class="id">#{{team.id}}</span>
           <span class="goal">{{team.goal}}</span>
           <span class="badge{{if team.full}} full{{/if}}">{{team.badge}}</span>
+          <span class="meta">{{team.timeText}} · {{team.count}}/{{team.capacity}} 人</span>
         </div>
-        <div class="team-meta">{{team.timeText}} · {{team.count}}/{{team.capacity}} 人</div>
       </div>
-      <div class="card-body">
+      <div class="cont-table">
         {{each team.members member}}
-        <div class="row member">
-          <div class="avatar">{{member.initial}}</div>
-          <div class="nick">{{member.nickname}}</div>
-          {{if member.isOwner}}<span class="owner-tag">车头</span>{{/if}}
-          {{if member.uidText}}<div class="uid">{{member.uidText}}</div>{{/if}}
-          {{if member.nameText}}<div class="game">{{member.nameText}}</div>{{/if}}
+        <div class="tr">
+          <div class="td">
+            <div class="member-line">
+              {{if member.avatar}}
+              <span class="member-face" style="background-image:url({{member.avatar}})"></span>
+              {{else}}
+              <span class="member-face fallback">{{member.initial}}</span>
+              {{/if}}
+              <span class="nick">{{member.nickname}}</span>
+              {{if member.isOwner}}<span class="owner-tag">车头</span>{{/if}}
+              {{if member.nameText}}<span class="game">{{member.nameText}}</span>{{/if}}
+              {{if member.uidText}}<span class="uid">{{member.uidText}}</span>{{/if}}
+            </div>
+          </div>
         </div>
         {{/each}}
         {{if team.empty}}
-        <div class="empty-seat">还差 {{team.empty}} 人 · <span class="join">{{team.joinHint}}</span></div>
+        <div class="tr">
+          <div class="td">
+            <div class="empty-seat">还差 {{team.empty}} 人 · <span class="join">{{team.joinHint}}</span></div>
+          </div>
+        </div>
         {{/if}}
       </div>
     </div>
     {{/each}}
-    <div class="card">
-      <div class="board-tip">{{tip}}</div>
-      <div class="card-footer foot">Created By {{yunzaiName}} {{yunzaiVersion}} &amp; Together-Plugin {{version}}</div>
+    {{/if}}
+
+    {{if recent.length}}
+    <div class="cont recent">
+      <div class="cont-title">{{recentTitle}}</div>
+      <div class="cont-body">
+        {{each recent item}}
+        <div class="recent-line">
+          <span class="label">{{item.label}}</span>
+          <span class="goal">#{{item.id}} {{item.goal}}</span>
+          <span class="when">{{item.timeText}}</span>
+        </div>
+        {{/each}}
+      </div>
     </div>
     {{/if}}
+
+    <div class="notice">{{tip}}</div>
+    <div class="copyright">Created By {{yunzaiName}} <span class="version">{{yunzaiVersion}}</span> &amp; Together-Plugin <span class="version">{{version}}</span></div>
   </div>
 </body>
 </html>

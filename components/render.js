@@ -11,7 +11,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { PLUGIN, LIMITS, pluginRoot, miaoResDir } from "./constants.js"
+import { DEFAULT_ELEM, LIMITS, PLUGIN, pluginRoot, TPL_SCALE, miaoResDir } from "./constants.js"
 import { fontUrls } from "./font.js"
 import { log } from "./logger.js"
 import { pluginVersion, yunzaiName, yunzaiVersion } from "./version.js"
@@ -32,6 +32,9 @@ export const TPL = {
 export const tplFile = tpl => path.join(pluginRoot, "resources", `${tpl}.html`)
 export const hasTpl = tpl => fs.existsSync(tplFile(tpl))
 
+/** `"coop/board"` → `"coop"`（`TPL_SCALE` 的键） */
+export const tplKey = tpl => String(tpl).split("/")[0]
+
 const toUrl = file => {
   try {
     return fs.statSync(file).isFile() ? pathToFileURL(file).href : ""
@@ -41,24 +44,58 @@ const toUrl = file => {
 }
 
 /**
- * 模板公共数据：字体、miao 资源路径、页脚
+ * 模板公共数据：样式表、字体、miao 资源路径、页脚
  *
  * 路径一律用 `file://` 绝对地址：框架的 `dealTpl()` 会把 `data.resPath` 覆盖成
  * `./resources/`（那是给 miao 老模板用的），所以这里**不能**用 `resPath` 这个名字。
  * 模板里引用本插件资源用 `pluginRes`，引用 miao 用 `miaoPath`。
+ *
+ * **UI 口径（§11.1 / §11.6）**：模板不再手抄 miao 的样式，而是 link miao 的
+ * `common/common.css` 并沿用 miao 的 layout 结构（`.head-box` / `.cont` / `.cont-title`）。
+ * miao 不在场时整份降级到本插件的 `base.css`，不半截。
  */
-export const commonData = () => ({
-  pluginRes: `${pathToFileURL(pluginRoot).href}/resources/`,
-  miaoPath: `${pathToFileURL(miaoResDir()).href}/`,
-  miaoReady: Boolean(toUrl(path.join(miaoResDir(), "common", "cont", "card-bg.png"))),
-  cardBg: toUrl(path.join(miaoResDir(), "common", "cont", "card-bg.png")),
-  logo: toUrl(path.join(miaoResDir(), "common", "cont", "logo.png")),
-  renderScale: LIMITS.renderScale,
-  version: pluginVersion,
-  yunzaiName,
-  yunzaiVersion,
-  ...fontUrls(),
-})
+export const commonData = () => {
+  const miaoDir = miaoResDir()
+  const miaoCss = path.join(miaoDir, "common", "common.css")
+  const miaoReady = Boolean(toUrl(miaoCss))
+  const baseCss = toUrl(path.join(pluginRoot, "resources", "common", "base.css"))
+
+  return {
+    pluginRes: `${pathToFileURL(pluginRoot).href}/resources/`,
+    miaoPath: `${pathToFileURL(miaoDir).href}/`,
+    miaoReady,
+    /** 模板唯一要 link 的样式表：miao 在就用 miao 的，不在就用本插件兜底 */
+    cssHref: miaoReady ? toUrl(miaoCss) : baseCss,
+    /** 字体族前缀：miao 的 @font-face 已声明好，直接用；缺失时退回系统字体 */
+    fontFamily: miaoReady
+      ? 'Number, "汉仪文黑-65W", YS, PingFangSC-Medium, "PingFang SC", sans-serif'
+      : 'PingFangSC-Medium, "PingFang SC", "Microsoft YaHei", sans-serif',
+    fontDisplay: miaoReady
+      ? 'Number, "印品南征北战NZBZ体", NZBZ, "汉仪文黑-65W", YS, PingFangSC-Medium, "PingFang SC", sans-serif'
+      : 'PingFangSC-Medium, "PingFang SC", "Microsoft YaHei", sans-serif',
+    cardBg: toUrl(path.join(miaoDir, "common", "cont", "card-bg.png")),
+    logo: toUrl(path.join(miaoDir, "common", "cont", "logo.png")),
+    /** 整页元素底（§11.6.2）：联机与周报固定 hydro */
+    elem: DEFAULT_ELEM,
+    elemBg: toUrl(path.join(miaoDir, "common", "bg", `bg-${DEFAULT_ELEM}.webp`)),
+    version: pluginVersion,
+    yunzaiName,
+    yunzaiVersion,
+    ...fontUrls(),
+  }
+}
+
+/**
+ * 模板缩放：miao 的 `Cfg.scale()` 返回的是 `style=transform:scale(x)` 这一整段字符串
+ *
+ * 照抄它的形状很重要：模板里 `{{sys.scale}}` 直接落在标签属性位，
+ * 传数字会展开成非法属性 `1.4`，缩放**静默失效**（§11.1 机制 1）。
+ */
+export const scaleAttr = (tpl = "coop") => {
+  const pct = TPL_SCALE[tpl] ?? 1
+  const scale = Math.min(2, Math.max(0.5, LIMITS.renderScale)) * pct
+  return `style=transform:scale(${Number(scale.toFixed(2))})`
+}
 
 /**
  * 把渲染结果统一成「能直接 reply 的东西」
@@ -78,6 +115,21 @@ const asImage = img => {
 }
 
 /**
+ * 模板最终数据：业务数据 + 公共数据 + `sys.scale`
+ *
+ * `sys` 整个覆盖框架默认的 `{scale:1}`，所以 `scale` 必须自己给全。
+ * 其余 miao 数据（`_miao_path` / `_res_path` / `copyright` / `elemLayout`）由框架注入，
+ * 我们只用自己那份 `commonData()`，两边互不依赖。
+ *
+ * 测试与真机走同一个函数，避免「测试里能渲染、真机上少个 sys」。
+ */
+export const templateData = (tpl, data = {}) => ({
+  ...data,
+  ...commonData(),
+  sys: { ...(data?.sys ?? {}), scale: scaleAttr(tplKey(tpl)) },
+})
+
+/**
  * 调框架渲染
  *
  * `e.runtime.render` 是 TRSS 的正常入口；没有 runtime（老版本 / 桩）时退回 `ctx.renderImg`。
@@ -94,8 +146,7 @@ export async function renderImage(ctx, e, tpl, data = {}) {
     return null
   }
   try {
-    const payload = { ...data, ...commonData(), sys: { ...(data?.sys ?? {}), scale: LIMITS.renderScale } }
-    const img = await render(PLUGIN, tpl, payload, { e, scale: LIMITS.renderScale, retType: "base64" })
+    const img = await render(PLUGIN, tpl, templateData(tpl, data), { e, retType: "base64" })
     if (!img) return null
     if (img === true) return true
     return asImage(img)

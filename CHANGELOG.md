@@ -1,3 +1,24 @@
+# 0.2.1
+
+出图 UI 底座改造：模板不再手抄 miao 的样式，改为直接引用 miao 的 `common.css` 并沿用它的 layout 结构（`.head-box` / `.cont` / `.cont-title` / `.copyright`）。
+
+- 新增 `resources/common/base.css` 作为**兜底**样式：只在 miao 不在场时被 link，保住版心与可读性，不追求与 miao 一致
+- 删除 `resources/common/style.css`（手抄 miao 九条变量的那一份，§11.6.1 的根因）
+- `components/render.js`：`commonData()` 增加 `cssHref`（miao 在 → miao 的 `common.css`；不在 → `base.css`）、`elem` / `elemBg`（固定 `hydro`）、`fontFamily` / `fontDisplay`；新增 `scaleAttr()` 与 `templateData()`
+- `sys.scale` 由数字改为 miao 的 `style=transform:scale(x)` 字符串——传数字会展开成非法属性、缩放**静默失效**
+- 新增 `TPL_SCALE`（帮助 1.2、联机 1.4）与 `LIMITS.renderScale = 2`，对齐 miao 的 `renderScale = 200` 基准
+- 列表图 `resources/coop/board.html` 重做：整页 `bg-hydro.webp` 底、`.head-box` NZBZ 大标题、每队一张 `.cont`、成员行走 `.cont-table` 斑马行、48px 圆头像（`member.getAvatarUrl()`，1h 缓存 / 500 条上限 / 失败回落首字）、底部「最近结束」与 `.copyright` 页脚
+- 帮助图 `resources/help/help.html` 重做：830px 版心、三列命令表（`.help-title` 金色 16px / `.help-desc` 13px / `.help-who` 灰字），命令之间**不画分割线**
+- `resources/help/help-cfg.js`：`helpData()` 预切 `rows`（每行三列，末行补空单元格），模板只做两层 `{{each}}`
+- `components/bindings.js`：新增 `avatarUrlOf()`，`bindingOf()` 一并返回 `avatar`；头像 URL 只交给浏览器加载，不下载转 base64
+- `components/constants.js`：`botRoot()` 增加 `TOGETHER_BOT_ROOT` 与 `test/.bot-root` 两级兜底，供独立 checkout 找到 miao 资源
+- 新增回归一套 `test/ui-baseline.test.mjs`：从 miao 的 `common.css` 读出版心 600px、`.head-box .title` 36px、`.cont` 圆角与 `card-bg.png`、金色 `#d3bc8e`、`.copyright` 14px、三族字体、hydro 底图等关键值，与本插件模板比对——miao 哪天改版这里先红
+- `test/render-template.test.mjs` 按新口径重写视觉断言：查 `elem-` 类名、`{{sys.scale}}` 属性位、`cssHref` 指向、miao 类名使用情况、`scaleAttr()` 形状
+
+已知限制：
+
+- 生日（0.3.0）与周报（0.4.0）仍是「还没开放」
+- `ui-baseline` 依赖本机 miao-plugin；miao 不在场时整套跳过（不算失败，也不算通过）
 # 0.2.0
 
 联机模块开放：开队 / 预约 / 上下车 / 收车 / 解散 / 到期 / 提醒 / 战绩，全部可用。

@@ -10,6 +10,7 @@
  * 游戏昵称带 5 分钟内存缓存：一次列表图最多 4 人 × 若干队，
  * 不缓存的话每次渲染都要摸一遍 miao 的本地面板数据。
  */
+import { LIMITS } from "./constants.js"
 import { log } from "./logger.js"
 
 /** 游戏昵称缓存：qq → {name, at} */
@@ -20,10 +21,15 @@ const nameCache = new Map()
 const CARD_TTL = 10 * 60 * 1000
 const cardCache = new Map()
 
+/** 头像缓存：qq → {url, at}；1 小时，失败也缓存（避免每次渲染都等超时） */
+const AVATAR_TTL = 60 * 60 * 1000
+const avatarCache = new Map()
+
 /** 测试与「刷新成员表」时清空缓存 */
 export function clearBindingsCache() {
   nameCache.clear()
   cardCache.clear()
+  avatarCache.clear()
 }
 
 /** 取 redis（框架在 `lib/config/redis.js` 里挂 global.redis；套件里没有就返回 null） */
@@ -107,14 +113,51 @@ export async function groupNickname(e, qq, { now = Date.now() } = {}) {
 }
 
 /**
- * 一次拿齐某人的三段信息
+ * 头像 URL（§11.2）
  *
- * @returns {Promise<{qq, nickname, uid, gameName, uidText, nameText}>}
+ * 照 miao `ProfileRank.js:225` 的取法：`e.group.pickMember(qq).getAvatarUrl()`。
+ * 这里**只取 URL 不下载**——puppeteer 加载 `file://` 页面时能直接加载 https 图片，
+ * 转 data URI 会把整张图撑大几十倍，而 §11.3 有体积预算。
+ *
+ * 失败给空串，模板回落成 48px 圆形色块 + 昵称首字（§13 降级矩阵）。
+ * 超时也按失败缓存，避免每次渲染都等满 5 秒。
+ */
+export async function avatarUrlOf(e, qq, { now = Date.now() } = {}) {
+  const id = String(qq ?? "").trim()
+  if (!id) return ""
+
+  const hit = avatarCache.get(id)
+  if (hit && now - hit.at < AVATAR_TTL) return hit.url
+
+  let url = ""
+  try {
+    const member = e?.group?.pickMember?.(id)
+    const raw = await member?.getAvatarUrl?.()
+    url = typeof raw === "string" && /^https?:\/\//.test(raw) ? raw : ""
+  } catch {
+    url = ""
+  }
+
+  /** 缓存上限：超了就丢最早的一条（Map 保持插入序） */
+  if (avatarCache.size >= LIMITS.avatarCacheMax) avatarCache.delete(avatarCache.keys().next().value)
+  avatarCache.set(id, { url, at: now })
+  return url
+}
+
+/**
+ * 一次拿齐某人的三段信息 + 头像
+ *
+ * @returns {Promise<{qq, nickname, uid, gameName, uidText, nameText, avatar}>}
  *   `uidText` / `nameText` 是**给模板直接用的展示串**（空值已换成灰标文案）
+ *   `avatar` 是头像 URL，拿不到就是空串（模板回落成首字色块）
  */
 export async function bindingOf(e, qq, { now = Date.now(), showUid = true } = {}) {
   const id = String(qq ?? "").trim()
-  const [nickname, uid] = await Promise.all([groupNickname(e, id, { now }), uidOf(id)])
+  const [nickname, uid, avatar] = await Promise.all([
+    groupNickname(e, id, { now }),
+    uidOf(id),
+    avatarUrlOf(e, id, { now }),
+  ])
   const gameName = uid ? await gameNameOf(uid, { now }) : ""
   return {
     qq: id,
@@ -123,6 +166,7 @@ export async function bindingOf(e, qq, { now = Date.now(), showUid = true } = {}
     gameName,
     uidText: !showUid ? "" : uid || "未绑定",
     nameText: gameName || (uid ? "昵称未获取" : ""),
+    avatar,
   }
 }
 

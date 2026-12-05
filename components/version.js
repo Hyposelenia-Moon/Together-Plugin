@@ -2,7 +2,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { createRequire } from "node:module"
-import { PLUGIN } from "./constants.js"
+import { PLUGIN, botRoot } from "./constants.js"
 
 const require = createRequire(import.meta.url)
 const pkg = require("../package.json")
@@ -12,13 +12,15 @@ export const pluginName = PLUGIN
 
 const UNKNOWN = { name: "Yunzai-Bot", version: "未知" }
 
-/** 插件不在 `<bot>/plugins/` 下时（独立 checkout）拿不到框架信息，给固定兜底 */
+/**
+ * 框架信息：从 `botRoot()` 读 `<bot>/package.json`
+ *
+ * 用 `botRoot()` 而不是自己按位置推：独立 checkout 时它靠 `TOGETHER_BOT_ROOT` /
+ * `test/.bot-root` 也能定位到真 bot，页脚才显示得出框架版本而不是「未知」。
+ */
 function readHost() {
-  const pluginsDir = path.dirname(path.resolve(import.meta.dirname, ".."))
-  if (path.basename(pluginsDir) !== "plugins") return UNKNOWN
-  const root = path.dirname(pluginsDir)
   try {
-    const hostPkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
+    const hostPkg = JSON.parse(fs.readFileSync(path.join(botRoot(), "package.json"), "utf8"))
     const raw = String(hostPkg?.name ?? "")
     /** trss-yunzai 的包名不是给人看的，显示名照社区习惯写 */
     const name = /trss/i.test(raw) ? "TRSS-Yunzai" : raw || UNKNOWN.name

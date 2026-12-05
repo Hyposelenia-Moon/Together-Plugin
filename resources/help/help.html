@@ -3,78 +3,137 @@
 <head>
   <meta charset="UTF-8" />
   <title>{{title}}</title>
-  <link rel="stylesheet" type="text/css" href="{{pluginRes}}common/style.css" />
+  {{if miaoReady}}
+  <link rel="preload" href="{{fontBody}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontNumber}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontDisplay}}" as="font" type="font/woff" crossorigin />
+  {{/if}}
+  <link rel="stylesheet" type="text/css" href="{{cssHref}}" />
   <style>
+    /* 帮助图版心 830px（照 miao resources/help/index.css 的 body/.container 覆盖） */
+    body,
+    .container {
+      width: 830px;
+    }
     body {
-      transform: scale({{renderScale}});
-      transform-origin: 0 0;
+      background-color: #0d1117;
     }
-    .help-head {
-      padding: 18px 20px 14px;
+    .container {
+      padding-bottom: 0;
     }
-    .help-head .title {
-      color: var(--tg-gold);
-      font-size: 22px;
-      letter-spacing: 1px;
+    .head-box {
+      margin-top: 40px;
     }
-    .help-head .label {
-      color: var(--tg-muted);
-      font-size: 12px;
-      margin-top: 6px;
+    .head-box .title {
+      font-size: 50px;
     }
-    .cmd {
-      flex: 1;
-      min-width: 0;
+    .head-box .label span {
+      color: #d3bc8e;
     }
-    .cmd .name {
+    /* 命令表：照 miao 的三列 .help-table（.help-title 金色 16px、13px 描述） */
+    .cont {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .help-group {
+      margin: 8px 12px 6px;
+      padding: 5px 12px;
+      font-size: 21px;
+      font-weight: 700;
       color: #fff;
-      font-size: 13px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      /* 左侧一条金色竖线做分组标识（照 Meta-Plugin 的 .help-group） */
+      border-left: 4px solid #d3bc8e;
+      border-radius: 8px;
     }
-    .cmd .desc {
-      color: var(--tg-muted);
-      font-size: 11px;
-      margin-top: 2px;
-      line-height: 1.5;
+    .help-group:first-child {
+      margin-top: 10px;
     }
-    .who {
-      flex: none;
-      color: var(--tg-gold);
-      font-size: 11px;
-      opacity: 0.85;
-      white-space: nowrap;
+    .help-table {
+      display: table;
+      width: 100%;
+      color: #fff;
     }
-    .foot {
-      color: var(--tg-muted);
-      font-size: 10px;
-      text-align: center;
-      padding: 8px 0 14px;
+    .help-table .tr {
+      display: table-row;
+    }
+    .help-table .td {
+      font-size: 14px;
+      display: table-cell;
+      /* miao 的 .help-table .td 自带 box-shadow: 0 0 1px 0 #888 inset 画格线；
+         命令之间不要分割线，这里显式抹掉（§11.6 P2 的口径） */
+      box-shadow: none;
+      padding: 10px 0 10px 20px;
+      line-height: 24px;
+      position: relative;
+      text-align: left;
+      vertical-align: top;
+    }
+    .help-title {
+      display: block;
+      color: #d3bc8e;
+      font-size: 19px;
+      font-weight: 700;
+      line-height: 1.4;
+      /* 命令过长时换行，不截断成「…」（照 Meta 的 .entry-cmd） */
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .help-desc {
+      display: block;
+      font-size: 17px;
+      line-height: 1.4;
+      color: #eee;
+      margin-bottom: 2px;
+    }
+    .help-who {
+      display: block;
+      font-size: 15px;
+      line-height: 1.4;
+      color: #aaa;
+    }
+    .notice {
+      padding: 12px 5px 5px;
     }
   </style>
 </head>
-<body{{if cardBg}} style="--tg-card-bg: url('{{cardBg}}')"{{/if}}>
-  <div class="container" id="container">
-    <div class="card">
-      <div class="card-title help-head">
-        <div class="title">{{title}}</div>
-        {{if subTitle}}<div class="label">{{subTitle}}</div>{{/if}}
+<body class="elem-{{elem}} default-mode" {{sys.scale}}>
+  <div class="container elem-bg" id="container">
+    <div class="info-box">
+      <div class="head-box">
+        <div class="title">{{title}}
+          {{if subTitle}}<div class="label">{{subTitle}}</div>{{/if}}
+        </div>
       </div>
-      <div class="card-body">
-        {{each helpGroups group}}
-        <div class="group-title">{{group.group}}</div>
-        {{each group.list item}}
-        <div class="row">
-          <div class="cmd">
-            <div class="name">{{item.title}}</div>
-            {{if item.desc}}<div class="desc">{{item.desc}}</div>{{/if}}
+    </div>
+
+    {{each helpGroups group}}
+    <div class="cont">
+      <div class="help-group">{{group.group}}</div>
+      {{if group.rows.length > 0}}
+      <div class="help-table">
+        {{each group.rows row}}
+        <div class="tr">
+          {{each row.cells item}}
+          {{if item}}
+          <div class="td">
+            <strong class="help-title">{{item.title}}</strong>
+            {{if item.desc}}<span class="help-desc">{{item.desc}}</span>{{/if}}
+            {{if item.who}}<span class="help-who">{{item.who}}</span>{{/if}}
           </div>
-          {{if item.who}}<div class="who">{{item.who}}</div>{{/if}}
+          {{else}}
+          <div class="td"></div>
+          {{/if}}
+          {{/each}}
         </div>
         {{/each}}
-        {{/each}}
-        {{if note}}<div class="note">{{note}}</div>{{/if}}
       </div>
-      <div class="card-footer foot">Created By {{yunzaiName}} {{yunzaiVersion}} &amp; Together-Plugin {{version}}</div>
+      {{/if}}
     </div>
+    {{/each}}
+
+    {{if note}}<div class="notice">{{note}}</div>{{/if}}
+    <div class="copyright">Created By {{yunzaiName}} <span class="version">{{yunzaiVersion}}</span> &amp; Together-Plugin <span class="version">{{version}}</span></div>
   </div>
 </body>
 </html>

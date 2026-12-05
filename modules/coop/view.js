@@ -17,7 +17,9 @@ function teamCard(team, { bindings = {}, now, showUid = true }) {
     return {
       qq: String(m.qq),
       nickname,
-      /** 头像位降级：只放昵称首字（真实头像要下载，失败就用它，§13） */
+      /** 头像 URL；空串时模板画首字色块（§13 降级矩阵） */
+      avatar: info.avatar ?? "",
+      /** 头像位降级：只放昵称首字 */
       initial: [...nickname][0] ?? "?",
       uidText: showUid ? info.uidText ?? "未绑定" : "",
       nameText: info.nameText ?? "",
@@ -61,12 +63,15 @@ function teamCard(team, { bindings = {}, now, showUid = true }) {
 export function boardData(data, { groupName = "本群", bindings = {}, now = Date.now(), showUid = true } = {}) {
   const teams = sortedTeams(data).map(team => teamCard(team, { bindings, now, showUid }))
   const summary = summarize(data, { now })
+  const recent = recentLines(data, { limit: 3, now })
   return {
     title: "联机 · 组队列表",
     groupName,
     teams,
     empty: teams.length === 0,
     emptyTip: EMPTY_BOARD_TIP,
+    recent,
+    recentTitle: "最近结束",
     summary,
     summaryText: teams.length
       ? `进行中 ${summary.nowCount} 队 · 预约 ${summary.scheduledCount} 队 · 共 ${summary.memberCount} 人`

@@ -4,6 +4,7 @@
  * 这里是**唯一来源**：app 只引用 `REG.<key>`，帮助图只引用 `COMMANDS`，
  * 测试断言两者与实际挂上的规则一致（见 test/smoke-imports.test.mjs）。
  */
+import fs from "node:fs"
 import path from "node:path"
 
 export const PLUGIN = "Together-Plugin"
@@ -42,9 +43,38 @@ export const LIMITS = {
   lockWaitMs: 10000,
   /** 周报内存计数落盘间隔（毫秒） */
   flushIntervalMs: 60000,
-  /** miao 版心缩放 */
-  renderScale: 1.4,
+  /**
+   * miao 版心缩放倍率（§11.1 机制 1）
+   *
+   * 照 miao `config/cfg.js` 的 `renderScale = 200`：miao 的 `Cfg.scale(pct)` 是
+   * `pct × renderScale/100`，所以这里的 2 就是「100% = 2 倍」的基准。
+   * 各模板再乘自己的 pct（见 `TPL_SCALE`），与 miao 各页的密度对齐。
+   */
+  renderScale: 2,
+  /** 头像缓存上限（条）与单张超时（毫秒），§11.2 */
+  avatarCacheMax: 500,
+  avatarTimeoutMs: 5000,
 }
+
+/**
+ * 各模板的缩放 pct（再乘 `LIMITS.renderScale`）
+ *
+ * 照 miao 各页传给 `Common.render(..., { scale })` 的值：
+ * 帮助页 `apps/help/Help.js:66` 传 1.2、面板列表 `apps/profile/ProfileList.js:170` 传 1.6。
+ * 我们的列表是文字行不是头像网格，取 1.4 介于两者之间。
+ */
+export const TPL_SCALE = {
+  help: 1.2,
+  coop: 1.4,
+}
+
+/**
+ * 整页元素底（§11.6.2）
+ *
+ * 联机与周报没有元素语义，固定 hydro —— miao `common/layout/default.html` 的兜底元素
+ * 就是 hydro（深蓝星空），三个模块视觉统一。生日贺卡按角色元素走，另行覆盖。
+ */
+export const DEFAULT_ELEM = "hydro"
 
 /**
  * 命令表
@@ -202,10 +232,25 @@ export const MODULE_TITLES = { coop: "联机", birthday: "生日", report: "周�
 /**
  * miao 资源根目录（绝对路径）
  *
- * 优先按插件自己的位置推 bot 根（`<bot>/plugins/<插件>`），推不出来再退回 cwd。
+ * 三级兜底：环境变量 `TOGETHER_BOT_ROOT` → 插件根下的 `test/.bot-root` 文件
+ * → 按插件自己的位置推 bot 根（`<bot>/plugins/<插件>`）→ cwd。
  * 只读引用，不复制资源（设计文档 D8）。
+ *
+ * 后两级是为**独立 checkout**（不在 `<bot根>/plugins/` 下开发）留的：
+ * 那种布局下按位置推不出来，只能显式告诉它 bot 在哪。
+ * `test/.bot-root` 是本机路径，已 gitignore，不随仓库分发。
  */
 export const botRoot = () => {
+  const explicit = String(process.env.TOGETHER_BOT_ROOT ?? "").trim()
+  if (explicit) return explicit
+
+  try {
+    const hint = fs.readFileSync(path.join(pluginRoot, "test", ".bot-root"), "utf8").trim()
+    if (hint) return hint
+  } catch {
+    /** 没有提示文件就走下一级 */
+  }
+
   const pluginsDir = path.dirname(pluginRoot)
   return path.basename(pluginsDir) === "plugins" ? path.dirname(pluginsDir) : process.cwd()
 }

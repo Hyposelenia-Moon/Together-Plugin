@@ -31,20 +31,38 @@ const moduleOf = cmd => {
  * @param page "coop" / "birthday" —— 页头文案不同，命令清单都是全量（只列 ready 的）
  */
 export function helpData(page = "coop") {
-  const helpGroups = GROUPS.map(g => ({
-    group: g.title,
-    list: COMMANDS.filter(c => c.ready && moduleOf(c) === g.module).map(c => ({
+  /** 每行几列：照 miao 帮助页的三列（`resources/help/index.css` 的 `.help-table .td`） */
+  const colCount = 3
+
+  const helpGroups = GROUPS.map(g => {
+    const list = COMMANDS.filter(c => c.ready && moduleOf(c) === g.module).map(c => ({
       title: c.cmd,
       desc: c.desc,
       who: c.who,
-    })),
-  })).filter(g => g.list.length)
+    }))
+    /**
+     * 摊平成「行 → 列」交给模板
+     *
+     * 不用模板里现算：art-template 4.x 的 `{{set}}` 做不了二维切分，
+     * 而 `<% %>` 原始语句在编译期就跑、拿不到 `each` 的作用域变量。
+     * 在 JS 里切好，模板只做 `{{each rows}}` 两层循环。
+     */
+    const rows = []
+    for (let i = 0; i < list.length; i += colCount) {
+      const cells = list.slice(i, i + colCount)
+      /** 补齐空列，否则最后一行的单元格宽度会被内容撑开，表格右边缘不齐 */
+      while (cells.length < colCount) cells.push(null)
+      rows.push({ cells })
+    }
+    return { group: g.title, list, rows }
+  }).filter(g => g.list.length)
 
   const pending = COMMANDS.filter(c => !c.ready).length
 
   return {
     title: PLUGIN_TITLE,
     subTitle: page === "birthday" ? "生日与周年" : "联机组队",
+    colCount,
     helpGroups,
     note: [
       pending ? `还有 ${pending} 条命令在后续版本开放。` : "",

@@ -13,3 +13,6 @@ test/.test-tmp/
 
 # 本机部署与盘符，不入库
 docs/private/
+
+# 本机 bot 根（test/.bot-root，用于独立 checkout 找 miao 资源），不入库
+test/.bot-root
