@@ -1,0 +1,68 @@
+# Together-Plugin · 回归套件
+
+## 怎么跑
+
+```bash
+node test/run.mjs              # 跑全部
+node test/run.mjs --list       # 只列清单
+node test/run.mjs config guoba # 只跑文件名含这些关键词的套件
+pnpm test                      # 等价于 node test/run.mjs
+```
+
+单套超时默认 120 秒，可用 `TOGETHER_TEST_TIMEOUT_MS` 调；超时按**失败**计并杀掉整棵进程树。
+
+## 当前套件（0.1.0）
+
+| 套件 | 验什么 |
+| --- | --- |
+| `config.test.mjs` | 配置三层：`defSet/config.yaml` 占位符、`config/config.yaml.example` 参考值、`components/config.js` 的 `DEFAULTS` 三者键与值必须一致；`yamlValue` 的转义、数值范围、坏值回退、`reloadConfig` 原地改写 |
+| `guoba-schema.test.mjs` | 锅巴面板：schema 字段与 `CONFIG_FIELDS` 一一对应、分组头在最前、数值 min/max 与 `FIELD_RANGES` 一致；`getConfigData` / `setConfigData` 的读写与**保存失败时一个字节都不写** |
+| `render-template.test.mjs` | 模板：`TPL` 里的模板都存在、能编译能渲染、没有 4.x 不认的 `{{* *}}` 注释、帮助图里只出现已实现命令、`style.css` 含设计文档 §11.1 的关键色值 |
+| `smoke-imports.test.mjs` | 入口：`index.js` 导出的五个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、未实现的命令回「还没开放」而不是 `return false`、出图成功 `return true` / 回退文本 `return false` |
+
+不跑 puppeteer：套件只验数据形状与模板能否编译，真实排版属于真机验收。
+
+## 环境隔离
+
+`test/env.mjs` **必须是每个套件的第一条 import**。
+
+原因：`components/config.js` 在模块求值时就 `loadConfig()` 并导出 `config` 快照，而 ESM 的静态 import 先于文件顶层代码执行 —— 先 import 再设环境变量来不及。把「设环境变量 + 重载配置」收进一个模块，用 import 顺序保证时序。
+
+它做的事：
+
+- `TOGETHER_TEST_PATHS=1` 打开环境变量闸门（`testPathsAllowed()` 只认 `1/true/yes/on`）
+- `TOGETHER_CONFIG` 指向 `test/.test-tmp/env-*/config.yaml`（从 `config/config.yaml.example` 复制）
+- `TOGETHER_DATA_DIR` 指向同一个临时目录下的 `data/`
+- 设完做一次**自检**：路径没落进临时目录就直接抛，避免套件写脏仓库
+
+临时产物全部在 `test/.test-tmp/`（已 gitignore），跑完不删，出问题好翻现场。
+
+## 独立 checkout（不在 `<bot根>/plugins/` 下）怎么跑
+
+框架已有的 `yaml` / `art-template` 是插件运行的硬依赖，但**本仓库不把它们写进 `package.json`**——写进去会和 bot 根统一管理的 pnpm workspace 锁文件打架（同目录的 `abyss-queue` 也是这个口径）。
+
+所以独立 checkout 跑套件前，先把框架那两份借过来。两种做法任选：
+
+```bash
+# 做法一：临时装一份（不写进 package.json）
+npm install --no-save yaml art-template
+```
+
+```powershell
+# 做法二（Windows 推荐）：直接把 bot 的包目录链接过来，不落任何声明
+New-Item -ItemType Junction -Path node_modules\yaml -Target "<bot根>\node_modules\yaml"
+New-Item -ItemType Junction -Path node_modules\art-template -Target "<bot根>\node_modules\art-template"
+```
+
+本机实际的 `<bot根>` 是 `D:\Program Files\Yunzai\Yunzai`。
+
+装好之后 `node test/run.mjs` 就能跑。缺依赖时套件会在 import 阶段直接报 `ERR_MODULE_NOT_FOUND`，不会静默跳过。
+
+## 加套件时的约定
+
+- 文件名 `<主题>.test.mjs`，`run.mjs` 自动发现，不用登记
+- 第一条 import 必须是 `./env.mjs`
+- 用 `_helper.mjs` 的 `createChecker` / `must`，别自己写断言器
+- 涉及框架全局（`plugin` / `logger` / `segment` / `Bot`）时先 `installFrameworkStubs()`，**必须在 import 插件代码之前**
+- 异步用例要 `await check(...)`，否则断言结果会在 `finish()` 之后才到
+- 只写 `test/.test-tmp/`，不碰 `data/` 与 `config/`

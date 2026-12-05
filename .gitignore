@@ -1,0 +1,15 @@
+# 依赖：本仓库不装依赖，跑套件前按 test/README.md 借框架那一份
+node_modules/
+
+# 运行时配置（由 config/config.yaml.example 生成，锅巴或手改都落在这一份）
+config/config.yaml
+
+# 运行时数据
+data/
+logs/
+
+# 测试临时产物
+test/.test-tmp/
+
+# 本机部署与盘符，不入库
+docs/private/

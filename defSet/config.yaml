@@ -1,0 +1,53 @@
+# ==============================================================
+# Together-Plugin 配置模板（锅巴后台使用）
+# 变量写成美元符加大括号加变量名，由锅巴表单数据替换
+# 字段路径用点，变量名把点换成下划线（coop.enabled → coop_enabled）
+# ==============================================================
+
+coop:
+  # 联机模块总开关
+  enabled: ${coop_enabled}
+  # 每队人数（2–4）
+  capacity: ${coop_capacity}
+  # 单群同时最多队伍数（1–10）
+  maxTeams: ${coop_maxTeams}
+  # 队伍有效期，分钟（30–720）
+  ttlMinutes: ${coop_ttlMinutes}
+  # 目标文字上限（4–20）
+  goalMaxLength: ${coop_goalMaxLength}
+  # 预约最远天数（1–30）
+  scheduleMaxDays: ${coop_scheduleMaxDays}
+  # 发车前提醒分钟数，0 = 不提醒（0–120）
+  remindBeforeMinutes: ${coop_remindBeforeMinutes}
+  # 到点是否再提醒一次
+  notifyAtStart: ${coop_notifyAtStart}
+  # 出图是否显示 UID
+  showUid: ${coop_showUid}
+
+birthday:
+  # 生日模块总开关
+  enabled: ${birthday_enabled}
+  # 每天几点发贺卡（0–23）
+  notifyHour: ${birthday_notifyHour}
+  # 是否自动发贺卡（关 = 只登记不打扰）
+  cardEnabled: ${birthday_cardEnabled}
+  # 是否把入群周年算作日子
+  joinAnniversary: ${birthday_joinAnniversary}
+
+report:
+  # 周报采集总开关
+  enabled: ${report_enabled}
+  # 是否到点自动发周报
+  autoSend: ${report_autoSend}
+  # 周几发（1 = 周一 … 7 = 周日）
+  sendWeekday: ${report_sendWeekday}
+  # 几点发（0–23）
+  sendHour: ${report_sendHour}
+  # 活跃榜人数（3–10）
+  topN: ${report_topN}
+  # 是否统计高能片段候选
+  highlight: ${report_highlight}
+  # 周报里是否展示片段原文
+  showContent: ${report_showContent}
+  # 低于多少条不出周报（0–1000）
+  minMessages: ${report_minMessages}

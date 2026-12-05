@@ -1,0 +1,11 @@
+{
+  "name": "together-plugin",
+  "version": "0.1.0",
+  "description": "联机 · 生日 · 周报",
+  "type": "module",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "test": "node test/run.mjs"
+  }
+}

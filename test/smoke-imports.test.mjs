@@ -1,0 +1,219 @@
+/**
+ * 导入冒烟：入口能被框架加载，五个 app 的 rule 表与命令清单一致
+ *
+ * 这里**不启动框架**，只把 `index.js` 按框架的方式跑一遍：
+ * 读 `export { apps }`，逐个 `new`，再核对 rule 的正则与 fnc。
+ * 抓的是「路径写错 / 类没导出 / 正则漏写」这类一上线就全挂的问题。
+ */
+import "./env.mjs"
+import fs from "node:fs"
+import path from "node:path"
+import { pathToFileURL } from "node:url"
+import { COMMANDS, MODULES, PLUGIN, PRIORITY, REG } from "../components/constants.js"
+import { createChecker, installFrameworkStubs, must, pluginRoot, same } from "./_helper.mjs"
+
+/** 桩必须在 import 插件代码之前装好（base.js 求值时就要抓 globalThis.plugin） */
+const sent = installFrameworkStubs()
+
+const { check, finish } = createChecker("导入冒烟")
+
+const mod = await import(pathToFileURL(path.join(pluginRoot, "index.js")).href)
+const apps = mod.apps ?? {}
+
+check("index.js 导出 apps，且五个入口都在", () => {
+  const names = Object.keys(apps).sort()
+  must(names.length > 0, "apps 是空的")
+  const expected = ["TogetherAdmin", "TogetherBirthday", "TogetherCoop", "TogetherHelp", "TogetherReport"]
+  const missing = expected.filter(n => !names.includes(n))
+  must(missing.length === 0, `apps 里缺：${missing.join("、")}（实际：${names.join("、")}）`)
+})
+
+check("每个 app 都是能被 new 出来的插件类（prototype 只读）", () => {
+  for (const [name, AppClass] of Object.entries(apps)) {
+    must(typeof AppClass === "function", `${name} 不是函数`)
+    must(Object.getOwnPropertyDescriptor(AppClass, "prototype")?.writable === false, `${name}.prototype 不是只读属性，框架会跳过它`)
+    const inst = new AppClass()
+    must(inst.name === PLUGIN, `${name}.name 应为 ${PLUGIN}，实际 ${inst.name}`)
+    must(inst.priority === PRIORITY, `${name}.priority 应为 ${PRIORITY}，实际 ${inst.priority}`)
+    must(inst.event === "message", `${name}.event 应为 message，实际 ${inst.event}`)
+    must(Array.isArray(inst.rule) && inst.rule.length > 0, `${name}.rule 不能为空`)
+  }
+})
+
+check("每条 rule 的 reg 是正则、fnc 是类上真实存在的方法", () => {
+  for (const [name, AppClass] of Object.entries(apps)) {
+    const inst = new AppClass()
+    for (const rule of inst.rule) {
+      must(rule.reg instanceof RegExp, `${name} 的某条 rule 的 reg 不是正则：${rule.reg}`)
+      must(typeof rule.fnc === "string" && rule.fnc, `${name} 的某条 rule 缺 fnc`)
+      must(typeof inst[rule.fnc] === "function", `${name} 上没有方法 ${rule.fnc}`)
+    }
+  }
+})
+
+check("五个 app 的 rule 合起来正好覆盖命令清单里的全部命令（不漏不重）", () => {
+  const seen = []
+  for (const AppClass of Object.values(apps)) {
+    for (const rule of new AppClass().rule) {
+      const hit = COMMANDS.filter(c => String(c.reg) === String(rule.reg))
+      must(hit.length === 1, `rule ${rule.reg} 在命令清单里对不上唯一一条命令（命中 ${hit.length} 条）`)
+      seen.push(hit[0].key)
+    }
+  }
+  const missing = COMMANDS.filter(c => !seen.includes(c.key)).map(c => c.key)
+  const dup = seen.filter((k, i) => seen.indexOf(k) !== i)
+  must(missing.length === 0, `这些命令没有挂到任何 app：${missing.join("、")}`)
+  must(dup.length === 0, `这些命令被挂了不止一次：${dup.join("、")}`)
+})
+
+check("命令清单里的 app 归属与真实挂载位置一致", () => {
+  const where = {}
+  for (const [name, AppClass] of Object.entries(apps)) for (const rule of new AppClass().rule) where[String(rule.reg)] = name
+  const wrong = []
+  const expected = { coop: "TogetherCoop", birthday: "TogetherBirthday", report: "TogetherReport", help: "TogetherHelp", admin: "TogetherAdmin" }
+  for (const c of COMMANDS) {
+    const actual = where[String(c.reg)]
+    if (actual !== expected[c.app]) wrong.push(`${c.key} 挂在 ${actual}，清单说是 ${c.app}→${expected[c.app]}`)
+  }
+  must(wrong.length === 0, wrong.join("；"))
+})
+
+check("联机 app 里 #组队结束 / #组队解散 排在 #组队 之前（否则会被 #组队 吃掉）", () => {
+  const inst = new apps.TogetherCoop()
+  const regs = inst.rule.map(r => String(r.reg))
+  const idxFinish = regs.indexOf(String(REG.coopFinish))
+  const idxDissolve = regs.indexOf(String(REG.coopDissolve))
+  const idxBoard = regs.indexOf(String(REG.coopBoard))
+  must(idxFinish >= 0 && idxDissolve >= 0 && idxBoard >= 0, "联机 app 少了某条规则")
+  must(idxFinish < idxBoard, `#组队结束 必须排在 #组队 之前（现在 ${idxFinish} vs ${idxBoard}）`)
+  must(idxDissolve < idxBoard, `#组队解散 必须排在 #组队 之前（现在 ${idxDissolve} vs ${idxBoard}）`)
+})
+
+check("每条 ready 命令的正则都能匹配自己的示例串", () => {
+  const samples = {
+    coopFinish: "#组队结束 2",
+    coopDissolve: "#组队解散",
+    coopBoard: "#组队 周本",
+    coopJoin: "#上车",
+    coopLeave: "#下车 1",
+    coopHelp: "#组队帮助",
+    coopSwitch: "#组队开关",
+    birthdayHelp: "#生日帮助",
+    birthdaySwitch: "#生日开关",
+    birthdayList: "#生日 12-04",
+    founding: "#建群日 2024-01-01",
+    reportShow: "#周报",
+    reportSwitch: "#周报开关",
+  }
+  const failed = []
+  for (const c of COMMANDS) {
+    const sample = samples[c.key]
+    must(sample, `命令清单里的 ${c.key} 没有对应的示例串，测试要跟着补`)
+    if (!c.reg.test(sample)) failed.push(`${c.key} 匹配不上「${sample}」`)
+  }
+  must(failed.length === 0, failed.join("；"))
+})
+
+check("#组队 不会误吃 #组队结束 / #组队解散 / #组队帮助 / #组队开关", () => {
+  for (const msg of ["#组队结束", "#组队解散 1", "#组队帮助", "#组队开关"]) {
+    must(!REG.coopBoard.test(msg), `#组队 的正则不该匹配「${msg}」`)
+  }
+  must(REG.coopBoard.test("#组队"), "#组队 应匹配不带参数的形式")
+  must(REG.coopBoard.test("#组队 周本 今晚8点"), "#组队 应匹配带目标的形式")
+})
+
+check("#周报 与 #周报开关 各走各的（前者必须整串匹配）", () => {
+  must(REG.reportShow.test("#周报"), "#周报 应匹配")
+  must(!REG.reportShow.test("#周报开关"), "#周报 不该匹配 #周报开关")
+  must(REG.reportSwitch.test("#周报开关"), "#周报开关 应匹配")
+})
+
+check("三个模块都在 MODULES 里，且每个模块的开关命令都 ready", () => {
+  must(same(MODULES, ["coop", "birthday", "report"]), `MODULES 应为 coop/birthday/report，实际 ${MODULES.join("、")}`)
+  for (const key of ["coopSwitch", "birthdaySwitch", "reportSwitch"]) {
+    const c = COMMANDS.find(x => x.key === key)
+    must(c?.ready, `${key} 应标记为 ready（0.1.0 就能用）`)
+  }
+})
+
+await check("未实现的命令会被拒绝而不是静默放行（不能 return false）", async () => {
+  const inst = new apps.TogetherCoop()
+  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#组队 周本" }
+  sent.length = 0
+  const out = await inst.coopBoard()
+  must(out !== false, "未实现时不该 return false（那会把命令让给别的插件）")
+  must(sent.length === 1, `应回一条消息，实际回了 ${sent.length} 条`)
+  must(/还没开放/.test(String(sent[0])), `应回「还没开放」，实际：${sent[0]}`)
+})
+
+await check("模块开关关掉后命令放行给别的插件（return false）", async () => {
+  const { toggle } = await import("../components/state.js")
+  const { readState, writeState } = await import("../components/state.js")
+  const state = readState()
+  toggle(state, "100000001", "coop", true)
+  writeState(state)
+  const inst = new apps.TogetherCoop()
+  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#组队 周本" }
+  sent.length = 0
+  const out = await inst.coopBoard()
+  must(out === false, "群开关关掉后应 return false")
+  must(sent.length === 0, "关掉后不该回任何消息")
+  toggle(readState(), "100000001", "coop", false)
+})
+
+await check("帮助 app 在渲染失败时回退成文本而不是一声不响", async () => {
+  const inst = new apps.TogetherHelp()
+  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#组队帮助", reply: () => {} }
+  /** 桩里没有 renderImg / runtime.render，渲染必失败，正好验降级 */
+  sent.length = 0
+  const out = await inst.coopHelp()
+  must(sent.length >= 1, "渲染失败时应回退成文本")
+  must(/组队帮助|联机/.test(String(sent[0])), `回退文本里应含命令说明，实际：${sent[0]}`)
+  /** 设计文档 D7：只有真发图才 return true，回退文本时返回 false（不拦后面的插件） */
+  must(out === false, `回退文本时应 return false，实际 ${out}`)
+})
+
+await check("渲染成功时只发图、且 return true（不再多发一条文本）", async () => {
+  const inst = new apps.TogetherHelp()
+  const img = { type: "image", file: "base64://stub" }
+  inst.e = {
+    isGroup: true,
+    group_id: "100000001",
+    user_id: "200000002",
+    self_id: "300000003",
+    msg: "#组队帮助",
+    /** 桩一个能出图的 runtime，模拟 TRSS 的 retType: "base64" 路径 */
+    runtime: { render: async () => img },
+    reply: () => {},
+  }
+  sent.length = 0
+  const out = await inst.coopHelp()
+  must(out === true, `出图成功应 return true，实际 ${out}`)
+  must(sent.length === 1, `应只发一条，实际 ${sent.length} 条`)
+  must(Array.isArray(sent[0]) && sent[0][0]?.type === "image", `发的应是图片段，实际 ${JSON.stringify(sent[0])}`)
+})
+
+await check("开关命令在私聊里会被拒绝并说明原因", async () => {
+  const inst = new apps.TogetherAdmin()
+  inst.e = { isGroup: false, user_id: "200000002", self_id: "300000003", msg: "#组队开关" }
+  sent.length = 0
+  await inst.coopSwitch()
+  must(sent.length === 1, `应回一条消息，实际 ${sent.length} 条`)
+  must(/请在群里/.test(String(sent[0])), `应提示在群里用，实际：${sent[0]}`)
+})
+
+await check("resources/help/help-cfg.js 能单独 import（帮助文案不依赖框架）", async () => {
+  const help = await import(pathToFileURL(path.join(pluginRoot, "resources", "help", "help-cfg.js")).href)
+  must(typeof help.helpData === "function", "缺 helpData")
+  must(typeof help.helpText === "function", "缺 helpText")
+  const data = help.helpData("coop")
+  must(Array.isArray(data.helpGroups) && data.helpGroups.length > 0, "helpData 的分组是空的")
+})
+
+check("仓库里没有残留的临时/脏文件（data/ 与 config/config.yaml 不入库）", () => {
+  const gitignore = fs.readFileSync(path.join(pluginRoot, ".gitignore"), "utf8")
+  for (const rule of ["node_modules", "config/config.yaml", "data/", ".test-tmp"]) must(gitignore.includes(rule), `.gitignore 应排除 ${rule}`)
+})
+
+await finish()
+

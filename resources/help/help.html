@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{title}}</title>
+  <link rel="stylesheet" type="text/css" href="{{pluginRes}}common/style.css" />
+  <style>
+    body {
+      transform: scale({{renderScale}});
+      transform-origin: 0 0;
+    }
+    .help-head {
+      padding: 18px 20px 14px;
+    }
+    .help-head .title {
+      color: var(--tg-gold);
+      font-size: 22px;
+      letter-spacing: 1px;
+    }
+    .help-head .label {
+      color: var(--tg-muted);
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .cmd {
+      flex: 1;
+      min-width: 0;
+    }
+    .cmd .name {
+      color: #fff;
+      font-size: 13px;
+    }
+    .cmd .desc {
+      color: var(--tg-muted);
+      font-size: 11px;
+      margin-top: 2px;
+      line-height: 1.5;
+    }
+    .who {
+      flex: none;
+      color: var(--tg-gold);
+      font-size: 11px;
+      opacity: 0.85;
+      white-space: nowrap;
+    }
+    .foot {
+      color: var(--tg-muted);
+      font-size: 10px;
+      text-align: center;
+      padding: 8px 0 14px;
+    }
+  </style>
+</head>
+<body{{if cardBg}} style="--tg-card-bg: url('{{cardBg}}')"{{/if}}>
+  <div class="container" id="container">
+    <div class="card">
+      <div class="card-title help-head">
+        <div class="title">{{title}}</div>
+        {{if subTitle}}<div class="label">{{subTitle}}</div>{{/if}}
+      </div>
+      <div class="card-body">
+        {{each helpGroups group}}
+        <div class="group-title">{{group.group}}</div>
+        {{each group.list item}}
+        <div class="row">
+          <div class="cmd">
+            <div class="name">{{item.title}}</div>
+            {{if item.desc}}<div class="desc">{{item.desc}}</div>{{/if}}
+          </div>
+          {{if item.who}}<div class="who">{{item.who}}</div>{{/if}}
+        </div>
+        {{/each}}
+        {{/each}}
+        {{if note}}<div class="note">{{note}}</div>{{/if}}
+      </div>
+      <div class="card-footer foot">Created By {{yunzaiName}} {{yunzaiVersion}} &amp; Together-Plugin {{version}}</div>
+    </div>
+  </div>
+</body>
+</html>
