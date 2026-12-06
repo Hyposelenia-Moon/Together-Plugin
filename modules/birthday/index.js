@@ -215,8 +215,9 @@ export async function sweep({ playsOf = () => 0 } = {}) {
 /**
  * 扫一个群：刷新成员 → 算今天谁有日子 → 发卡 → 记 `sent`
  *
- * 发图**成功才写 `sent`**（§7.6）：图挂了下次整点还能补发，
- * 而不是「发过标记写了但消息没发出去」。
+ * 发图**成功才写 `sent`**（§7.6）：图挂了不写标记，而不是「发过标记写了但消息没发出去」。
+ * 注意每天只扫一次（cron 由 `notifyHour` 生成），所以图挂了当天不会自动补发 ——
+ * 要补只能等第二天（那天若有别人的日子才顺带再试），或手动重启插件后重扫。
  */
 async function scanGroup(gid, { now, cfg, Bot, playsOf = () => 0 }) {
   if (cfg.joinAnniversary !== false) await refreshFromGroup(gid, { now, Bot })
@@ -350,7 +351,7 @@ function groupNameOfBot(Bot, gid) {
  * 出图并发送
  *
  * 与联机模块的 `renderOrFallback` 不同：贺卡**没有文本兜底**（群里一天一条祝福，
- * 图挂了就等下一个整点补发，别退化成刷屏的纯文本）。
+ * 图挂了别退化成刷屏的纯文本）。
  * 所以这里只在真发出图时返回 true，调用方据此决定要不要写 `sent`。
  */
 async function sendImage(Bot, gid, card) {

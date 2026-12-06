@@ -27,6 +27,18 @@ const playsFor = (gid, qq) => {
   }
 }
 
+/**
+ * `birthday.notifyHour` 的合法小时数（0–23）
+ *
+ * 配置层已用 `FIELD_RANGES` 校验过，这里再兜一次：cron 写坏会让整条任务静默不跑，
+ * 不如退回默认的 9 点。非整数 / 越界 / 缺配置一律按默认。
+ */
+const DEFAULT_NOTIFY_HOUR = 9
+const notifyHourOf = cfg => {
+  const hour = Number(cfg?.birthday?.notifyHour)
+  return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : DEFAULT_NOTIFY_HOUR
+}
+
 export class TogetherBirthday extends AppBase {
   constructor() {
     super({
@@ -42,16 +54,19 @@ export class TogetherBirthday extends AppBase {
     })
 
     /**
-     * 每小时整点扫一遍（§7.6）
+     * 每天在 `birthday.notifyHour` 那个整点扫一次（§7.6）
      *
-     * 只在配置的 `notifyHour` 那一个整点真干活，其余整点由 `sweep()` 立刻返回，
-     * 所以挂成每小时跑一次，而不是每天一次 —— 后者会在 bot 重启后错过当天。
+     * 生日是**一次性数据**：到点该发什么在当天是固定的，扫第二遍只会重复读盘。
+     * 所以 cron 由配置直接生成（`0 0 <notifyHour> * * *`），不再每分钟空转。
+     *
+     * `notifyHour` 改了要重载插件才生效（cron 在构造时定死，框架不重读 task）。
+     * `sweep()` 里仍保留 `hour !== notifyHour` 的兜底：真机 cron 被别处改掉时不会错发。
      *
      * `fnc` 必须是函数：框架 `loader.js:570` 是 `await i.fnc()` 直接调用，
      * 写成方法名字符串会在真机抛 `i.fnc is not a function`（rule 的 `fnc` 才是字符串）。
      */
     this.task = [
-      { cron: "0 * * * * *", name: "生日扫描", fnc: this.birthdaySweep.bind(this) },
+      { cron: `0 0 ${notifyHourOf(config)} * * *`, name: "生日扫描", fnc: this.birthdaySweep.bind(this) },
     ]
   }
 

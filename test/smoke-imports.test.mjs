@@ -10,6 +10,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { COMMANDS, MODULES, PLUGIN, PRIORITY, REG, UPDATE_PRIORITY } from "../components/constants.js"
+import { config } from "../components/config.js"
 import { createChecker, installFrameworkStubs, must, pluginRoot, same } from "./_helper.mjs"
 
 /** 桩必须在 import 插件代码之前装好（base.js 求值时就要抓 globalThis.plugin） */
@@ -341,6 +342,35 @@ check("定时任务的 fnc 不依赖 e（cron 拿不到事件）", () => {
   const tasks = Array.isArray(inst.task) ? inst.task : [inst.task]
   /** 绑定后的函数不接收参数；这里只验签名，不真跑扫描 */
   for (const task of tasks) must(task.fnc.length === 0, `task.fnc 不该声明参数，实际 ${task.fnc.length} 个`)
+})
+
+check("高频 cron 一律 log:false，控制台不被「开始处理 / 完成」刷屏", () => {
+  /**
+   * 框架 `startTask()` 默认按 `mark` 级打两行（loader.js:566 / 572），
+   * 每分钟跑的任务一天就是 2880 行。只允许「每天一次」的任务保留日志。
+   */
+  for (const name of ["TogetherCoop", "TogetherBirthday", "TogetherReport"]) {
+    const inst = new apps[name]()
+    const tasks = Array.isArray(inst.task) ? inst.task : [inst.task]
+    for (const task of tasks) {
+      const [sec, minute] = String(task.cron).trim().split(/\s+/)
+      /** 秒位是 0 且分位是具体数字 = 每天/每小时最多一次；带 `*` 的都是高频 */
+      const highFrequency = sec.includes("*") || minute.includes("*")
+      if (highFrequency) must(task.log === false, `${name} 的「${task.name}」是高频 cron（${task.cron}），必须写 log:false`)
+    }
+  }
+})
+
+check("生日扫描每天只跑一次，且小时取配置的 notifyHour", () => {
+  const inst = new apps.TogetherBirthday()
+  const tasks = Array.isArray(inst.task) ? inst.task : [inst.task]
+  must(tasks.length === 1, `生日 app 应只挂一条任务，实际 ${tasks.length} 条`)
+  const [sec, minute, hour, day, month, weekday] = tasks[0].cron.trim().split(/\s+/)
+  must(sec === "0" && minute === "0", `生日扫描应在整点整分触发，实际 ${tasks[0].cron}`)
+  must(day === "*" && month === "*" && weekday === "*", `生日扫描应是每天一次，实际 ${tasks[0].cron}`)
+  const hourNum = Number(hour)
+  must(Number.isInteger(hourNum) && hourNum >= 0 && hourNum <= 23, `生日扫描的小时应是 0–23，实际 ${hour}`)
+  must(hourNum === Number(config.birthday.notifyHour), `生日扫描的小时应等于 notifyHour，实际 ${hour}`)
 })
 
 check("仓库里没有残留的临时/脏文件（data/ 与 config/config.yaml 不入库）", () => {

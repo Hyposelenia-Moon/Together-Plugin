@@ -13,6 +13,9 @@ UI 全线换成 **Meta-Plugin 的主题**（用户指定以 `#meta帮助` 的代
 - 删除 `resources/common/base.css`（旧兜底样式，已无人引用）
 - 套件：`render-template` 的「模板都走 miao layout」「link cssHref」「miao 类名」三条断言改成主题口径（新增「模板都走主题版式」「模板 link 的是 theme/ 下两份样式表」「模板用的是主题卡片结构」）；`ui-baseline` 的资源清单改为 `elemBg` / `fontBody` / `fontNumber` / 两份主题 CSS，色值白名单改成「模板 `<style>` 里一个十六进制色值都不许有」
 - 文档：`模块-出图与风格.md` 整册重写（§1 视觉基线、§6 演进史与「与 Meta 的两处差异」）；`架构.md`、`设计文档.md`（D8、v10）、四个模块册、`待办与规划.md` 同步
+- **定时任务降噪**：`联机扫描` / `周报落盘` / `周报结算` 加 `log: false`，不再每分钟打「开始处理 / 完成」（框架 `startTask()` 默认走 `mark` 级）
+- **生日扫描改为每天一次**：cron 由 `birthday.notifyHour` 生成（`0 0 <notifyHour> * * *`，默认 `0 0 9 * * *`），不再每分钟空转；`sweep()` 里的 hour 校验保留作兜底。代价是图挂了当天不自动补发
+- 套件：`smoke-imports` 新增「高频 cron 一律 log:false」与「生日扫描每天只跑一次且小时取配置」两条断言
 
 # 0.5.1
 

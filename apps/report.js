@@ -36,10 +36,13 @@ export class TogetherReport extends AppBase {
      * 间隔正好 60 分钟，但周报的落盘要求是「每 60 秒」（§10.4），
      * 所以**另外挂一条每分钟的**，两条都指向 `reportSweep` —— 由它自己判断该做什么。
      * 这里不用 `setInterval`：热重载时定时器不会自己清掉，cron 由框架统一管。
+     *
+     * `log: false`：两条 cron 都会每分钟打「开始处理 / 完成」，控制台会被刷满。
+     * 降到 debug 后仍可在 `log_level: debug` 下看到，失败由 `flush()` / `sweep()` 内部记录。
      */
     this.task = [
-      { cron: "0 * * * * *", name: "周报落盘", fnc: this.reportFlush.bind(this) },
-      { cron: "0 0 * * * *", name: "周报结算", fnc: this.reportSweep.bind(this) },
+      { cron: "0 * * * * *", name: "周报落盘", fnc: this.reportFlush.bind(this), log: false },
+      { cron: "0 0 * * * *", name: "周报结算", fnc: this.reportSweep.bind(this), log: false },
     ]
   }
 

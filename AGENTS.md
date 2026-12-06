@@ -129,7 +129,7 @@
 
 - 有 `e` 时走 `e.runtime.render(plugin, tpl, data, { retType: "base64" })`，**只有真拿到图才回图**
 - **cron 里拿不到 `e`**：走 `components/render.js` 的 `renderDirect(tpl, data)`，它直接调框架的 `lib/puppeteer/puppeteer.js`，要求 `process.cwd()` 是 bot 根
-- 图挂了回同源文本，**不重试**（重试会让群里出现两张图）；贺卡例外：没有文本兜底，发图成功才写 `sent`，让下一个整点补发
+- 图挂了回同源文本，**不重试**（重试会让群里出现两张图）；贺卡例外：没有文本兜底，发图成功才写 `sent`（每天只扫一次，所以图挂了当天不自动补发）
 - 出图成功 `return true`，回退文本 `return false`
 - 模板里**不能写 `{{* 注释 *}}`**（art-template 4.x 没有注释语法）
 - 模板里引用本插件资源用 `{{pluginRes}}`，引用 miao 用 `{{miaoPath}}`；**不要用 `resPath`**，框架的 `dealTpl()` 会把它覆盖成 `./resources/`
@@ -154,10 +154,11 @@
 
 ## 定时任务
 
-- `apps/coop.js` 挂每分钟的 `sweep`（到期收队 + 到点提醒）；`apps/birthday.js` 挂每小时整点的 `sweep`（只在 `notifyHour` 那个整点真干活）
+- `apps/coop.js` 挂每分钟的 `sweep`（到期收队 + 到点提醒）；`apps/birthday.js` 挂**每天**一次，cron 由 `birthday.notifyHour` 生成（`0 0 <notifyHour> * * *`）—— 生日是一次性数据，扫第二遍只会重复读盘
 - `apps/report.js` 挂两条：`0 * * * * *` 落盘（`reportFlush`）与 `0 0 * * * *` 结算 + 到点发送（`reportSweep`）
 - `apps/route.js` **不挂任务**：路线图是静态图片，没有任何要按时算的东西
 - cron 六段（秒在最前）
+- **高频 cron 必须写 `log: false`**：框架 `startTask()` 默认按 `mark` 级打「开始处理 / 完成」，每分钟的任务会把控制台刷满。降级后失败仍由 `sweep()` 内部的 `log("error")` 记录
 - 框架 `loader.js:570` 是 `await i.fnc()` **直接调用**：task 的 `fnc` **必须是函数**（`this.xxx.bind(this)`），写成方法名字符串会在真机抛 `i.fnc is not a function`。rule 的 `fnc` 才是字符串
 - task 只能在 `super()` 之后赋值（构造参数里还拿不到 `this`）
 - 框架 `startTask()` **不传 `e`**：task 的方法必须无参，发消息只能走 `globalThis.Bot.pickGroup(gid).sendMsg(...)`

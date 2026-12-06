@@ -33,12 +33,16 @@ export class TogetherCoop extends AppBase {
      *
      * 六段 cron，秒在最前，与 `Guoba-Plugin/apps/update.js` 的写法一致。
      *
+     * `log: false`：框架 `startTask()` 默认按 mark 级打「开始处理 / 完成」，
+     * 每分钟两条会把控制台刷满。降到 debug 后仍可在 `log_level: debug` 下看到，
+     * 真正的失败由 `sweep()` 内部的 `log("error")` 记录，不会丢。
+     *
      * `fnc` **必须是函数**：框架 `loader.js:570` 是 `await i.fnc()` 直接调用，
      * 写成方法名字符串会在真机抛 `i.fnc is not a function`（rule 的 `fnc` 才是字符串）。
      * 也因此 task 只能在 `super()` 之后赋值 —— 构造参数里还拿不到 `this`。
      */
     this.task = [
-      { cron: "0 * * * * *", name: "联机扫描", fnc: this.coopSweep.bind(this) },
+      { cron: "0 * * * * *", name: "联机扫描", fnc: this.coopSweep.bind(this), log: false },
     ]
   }
 
