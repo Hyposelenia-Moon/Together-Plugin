@@ -67,9 +67,11 @@ check("转发给框架的命令串是插件目录名（框架的 getPlugin 才�
 })
 
 check("优先级排在 Atlas 兜底与模块命令之前", () => {
-  must(UPDATE_PRIORITY === 3000, `UPDATE_PRIORITY 应为 3000，实际 ${UPDATE_PRIORITY}`)
+  must(UPDATE_PRIORITY === -201000, `UPDATE_PRIORITY 应为 -201000，实际 ${UPDATE_PRIORITY}`)
   must(UPDATE_PRIORITY < constants.PRIORITY, "更新别名应比模块命令更靠前")
   must(UPDATE_PRIORITY < 10000, "更新别名应排在 Atlas 的 ^#(.+)$ 兜底（10000）之前")
+  /** 0.7.0：模块命令已压到 -200000，更新再靠前 1000，仍要早于 Meta 的 -100000 */
+  must(UPDATE_PRIORITY < -100000, `更新别名应排在 Meta 的 PREEMPT_PRIORITY（-100000）之前，实际 ${UPDATE_PRIORITY}`)
 })
 
 check("插件目录路径与框架更新模块路径都从 bot 根算起", () => {

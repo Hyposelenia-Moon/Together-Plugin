@@ -1,3 +1,15 @@
+# 0.7.0
+
+帮助页整页照抄 `#meta帮助`、`#上限与刷新` 补上配色、**命令优先级整体压到所有抢占规则之前**（修 `#萌新锄地指南` 被 Meta 接走）。
+
+- **优先级**：`components/constants.js` 的 `PRIORITY` 4000 → **-200000**、`UPDATE_PRIORITY` 3000 → **-201000**。真凶不是 Atlas 的 `^#(.+)$` 兜底（10000，我们本来就比它快），而是排得更早的抢占规则——实测日志 `[#萌新锄地指南][Meta攻略(handleSuffix)]`，Meta-Plugin 的 `PREEMPT_PRIORITY = -100000` + `CODEX_SUFFIX_RULE`（`/^#…(?:攻略|指南)$/`）把「…指南」后缀整条接走，回「没有『萌新锄地』的攻略数据」。取 -200000 是为了**早于 Meta(-100000) 与 Atlas 快捷(-99999)、但不压过 Axiu(-1000000)**；我们所有规则都是 `^#…$` 整串锚定，压到最前不会误吃
+- **帮助页**（用户定「完全使用 `#meta帮助` 的代码样式，背景不用照搬，本插件的所有 UI 都要以此为准」）：`resources/help/help.html` 的 `<style>` 与 body 结构逐字照抄 `Meta-Plugin/resources/codex/help.html`——`.help-group` 分组条 + `.help-grid`（3 列，`cols-1` / `cols-2` 变体）+ `.help-entry`（`.entry-cmd` 金色命令名 + `.entry-desc` 说明）；分组列数按条数选，空分组不渲染
+- `resources/help/help-cfg.js` 重写：导出与 Meta 同名的 `helpCfg = { title, subTitle }` 与 `helpGroup`（原 `helpGroups` 改名），每条 `{ title: 命令, desc: 说明 }`；新增 `HELP_DESC`（15 条使用者向说明），`helpText()` 同步成 `· 命令　说明`
+- **整页宽度不写死**：跟着主题的 `width:fit-content; max-width:1400px` 走。实测 body 1170×1364，`.help-entry` 383px、`.entry-desc` 17px/23.8px，与 `#meta帮助` 三项完全一致（曾试过 `body{width:1400px}` 加宽到 2100px，因「完全照抄」的要求已撤销）
+- **`#上限与刷新` 上色**：`resources/route/board.html` 新增 `.tone-0..3 .stat-cell`（对应 `-soft` 淡底 + `-line` 描边）、`.tone-0..3 .stat-value`、`.tone-0..3 .kv-name` 三组规则，与既有的胶囊四色同一套令牌；右侧时间列保持 `--text` 不染色
+- 套件：`update-alias` 的优先级断言改 -201000 并新增「必须早于 Meta 的 -100000」；`smoke-imports` 新增「模块命令排在所有外部插件的抢占规则之前」（固定快照 rivals 表）与「不压过 Axiu 的 -1000000」；`render-template` 的 `data.helpGroups` → `data.helpGroup`、`subTitle` 断言改到 `helpCfg`
+- 文档：`功能与命令.md`（§2、§5 含抢占规则对照表）、`设计文档.md`、`模块-出图与风格.md`（§3 配色、新增 §6.4.1）、`README.md`、`AGENTS.md` 同步
+
 # 0.6.1
 
 更新别名 `#更新联机` 改名为 **`#联机更新`**：旧名在装了 MCSM-Plugin 的机器上会被整条吞掉。

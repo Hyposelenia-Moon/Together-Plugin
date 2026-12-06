@@ -187,8 +187,7 @@ check("模板用的是主题的卡片结构（head-card / body-card / foot-card�
     }
     must(html.includes("Together-Plugin"), `${tpl} 的 .game-name 应写插件名`)
   }
-  must(!readText(`resources/${TPL.help}.html`).includes("help-desc"), "帮助页不该再有 .help-desc（0.5.0 起只留命令名）")
-})
+  must(!readText(`resources/${TPL.help}.html`).includes("help-desc"), "帮助页不该再有 .help-desc（0.5.0 起只留命令名）")})
 
 check("模板能编译并渲染出 HTML", () => {
   for (const tpl of Object.values(TPL)) {
@@ -203,16 +202,34 @@ check("模板能编译并渲染出 HTML", () => {
 check("帮助图渲染结果里有每条 ready 命令与页脚", () => {
   const html = renderText(TPL.help)
   const data = helpData()
-  const all = data.helpGroups.flatMap(g => g.list)
+  const all = data.helpGroup.flatMap(g => g.list)
   must(all.length > 0, "帮助数据里一条命令都没有")
   for (const item of all) must(html.includes(item.title), `帮助图里没有命令 ${item.title}`)
   must(html.includes("Created By"), "帮助图缺少页脚")
   must(html.includes("Together-Plugin"), "页脚里应出现插件名")
 })
 
+check("帮助页照 #meta帮助 的版式：分组条 + 三列网格 + 命令名与说明两行", () => {
+  /**
+   * 2026-12-06 用户定「完全使用 #meta帮助 的代码样式」：类名、结构、取值都照抄。
+   * 这里只钉住结构（类名还在、每条都是「命令 + 说明」两行），具体像素由渲染图自审。
+   */
+  const html = readText(`resources/${TPL.help}.html`)
+  for (const cls of ["help-group", "help-grid", "help-entry", "entry-cmd", "entry-desc"]) {
+    must(html.includes(`.${cls}`), `帮助页样式里缺少 .${cls}（照抄 #meta帮助 的结构）`)
+  }
+  const data = helpData()
+  for (const g of data.helpGroup) {
+    for (const item of g.list) {
+      must(Boolean(item.desc), `「${item.title}」缺少说明文字（HELP_DESC 里补一行）`)
+      must(!/[。；]$/.test(item.desc), `「${item.title}」的说明不该以句号/分号结尾（照 Meta 的口径）`)
+    }
+  }
+})
+
 check("帮助图只列本版本已实现的命令（不许宣传还没做的）", () => {
   const data = helpData()
-  const titles = data.helpGroups.flatMap(g => g.list).map(i => i.title)
+  const titles = data.helpGroup.flatMap(g => g.list).map(i => i.title)
   /** 0.4.0 起全部命令都已实现，没有待开放的 */
   const pending = []
   const leaked = pending.filter(t => titles.includes(t))
@@ -300,14 +317,16 @@ check("路线总览图按 group.kind 分支，五种版式各有对应结构", (
 check("帮助文本回退包含同样的命令（图挂了也得看得到）", () => {
   const text = helpText()
   const data = helpData()
-  for (const item of data.helpGroups.flatMap(g => g.list)) must(text.includes(item.title), `文本回退里没有 ${item.title}`)
+  for (const item of data.helpGroup.flatMap(g => g.list)) must(text.includes(item.title), `文本回退里没有 ${item.title}`)
   must(text.split("\n").length > 5, "文本回退太短")
 })
 
 check("帮助图只有一页，且包含全部五个分组（联机 / 路线 / 生日 / 周报 / 帮助与运维）", () => {
   const data = helpData()
-  must(!("subTitle" in data), "合并成一页后不该再有副标题")
-  const groups = data.helpGroups.map(g => g.group)
+  /** 0.7.0 起照 `#meta帮助` 的数据形状：`helpCfg`（标题 + 副标题）+ `helpGroup`（分组） */
+  must(data.helpCfg && data.helpCfg.title, "帮助数据缺少 helpCfg.title")
+  must(data.helpCfg.subTitle, "帮助数据缺少 helpCfg.subTitle")
+  const groups = data.helpGroup.map(g => g.group)
   for (const title of ["联机", "路线查询", "生日与周年", "群周报", "帮助与运维"]) {
     must(groups.includes(title), `帮助图缺少「${title}」分组，实际：${groups.join("、")}`)
   }
@@ -323,7 +342,7 @@ check("每条命令都落在正确的帮助分组里（没被兜底规则吞掉�
    * 就会被静默算进「群周报」，截图上看是分组错位。这里逐条钉住。
    */
   const where = {}
-  for (const g of helpData().helpGroups) for (const item of g.list) where[item.title] = g.group
+  for (const g of helpData().helpGroup) for (const item of g.list) where[item.title] = g.group
   const expect = {
     "#联机帮助": "帮助与运维",
     "#联机更新": "帮助与运维",

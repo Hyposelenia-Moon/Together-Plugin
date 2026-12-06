@@ -1,6 +1,6 @@
 {
   "name": "together-plugin",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "联机 · 路线 · 生日 · 周报",
   "type": "module",
   "main": "index.js",

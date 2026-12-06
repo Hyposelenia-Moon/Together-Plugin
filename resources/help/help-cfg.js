@@ -2,9 +2,20 @@
  * 帮助图的文案数据
  *
  * 命令清单**不在这里手写**：`components/constants.js` 的 COMMANDS 是唯一来源，
- * 这里只做「按模块分组 + 补一句用法说明」的排版，所以新增命令不用改两个地方。
+ * 这里只做「按模块分组 + 给每条一句说明」的排版，所以新增命令不用改两个地方。
+ *
+ * 2026-12-06 用户定：帮助页**完全使用 `#meta帮助` 的代码样式**，因此导出的数据形状
+ * 与 Meta-Plugin `resources/help/help-cfg.js` 对齐 —— `helpCfg`（标题 + 副标题）
+ * 与 `helpGroup`（分组数组，每项 `{ group, cols?, list: [{ title, desc }] }`），
+ * 模板逐字消费这两个键。文案口径也照它：说明一句说完、不写配置键与文件名。
  */
-import { COMMANDS, PLUGIN_TITLE } from "../../components/constants.js"
+import { COMMANDS } from "../../components/constants.js"
+
+/** 帮助页标题与副标题（照 Meta 的 helpCfg 结构） */
+export const helpCfg = {
+  title: "联机帮助",
+  subTitle: "Together-Plugin · 全部指令一页",
+}
 
 /** 帮助图分五组：四个业务模块 + 帮助与运维 */
 const GROUPS = [
@@ -16,47 +27,57 @@ const GROUPS = [
 ]
 
 /**
- * 命令归到哪个模块
+ * 帮助页里每条命令的说明
  *
- * 直接读 `COMMANDS` 里的 `module` 字段：早先按 key 前缀猜，路线命令（`route*`）
- * 猜不出来，会被最后那行兜底算进「群周报」，截图上看是分组错位。
- * 显式字段还顺带让 `test/render-template.test.mjs` 能逐条钉住归属。
+ * 单独一张表，不去改 `COMMANDS.desc`：那里的说明是写给维护者看的
+ * （「计入 recent 与 stats」这类），帮助页要的是给使用者看的一句人话。
+ * 新增命令忘了在这里补一行时，`test/render-template.test.mjs` 会点名报出来。
  */
-const moduleOf = cmd => cmd.module
+const HELP_DESC = {
+  coopFinish: "正常收车，计入战绩",
+  coopDissolve: "直接解散，不计战绩",
+  coopBoard: "看本群队伍；带参数立即发起或预约",
+  coopJoin: "加入队伍；不写编号进唯一在跑的车",
+  coopLeave: "退出队伍；不写编号退自己在的那队",
+  coopSwitch: "切换本群联机模块开关",
+  routeMenu: "路线查询的总菜单",
+  routeSwitch: "切换本群路线查询开关",
+  birthdaySwitch: "切换本群生日模块开关",
+  birthdayList: "看最近的日子；带日期登记，带「删除」清除",
+  founding: "设置本群建群日，决定建群周年",
+  reportShow: "最近一个完整周的群周报",
+  reportSwitch: "切换本群周报采集与发送",
+  helpSelf: "就是这一页",
+  updateSelf: "更新本插件（转发给框架的 #更新）",
+}
 
 /**
  * 帮助页数据
  *
  * 只有一页：命令清单是全量（只列 ready 的），所以不需要按模块分页。
  *
- * 每格**只放命令名**：0.5.0 起不再输出描述与权限，
- * 一是命令多了以后三行一格太占版面，二是描述本来就该写在文档里。
- *
  * `help: false` 的命令（如 `#路线 <词条>`）不进帮助页：它们是发出去给二级内容的入口，
  * 占着总表只会把真正要人记的命令挤下去。
- *
- * 列数交给模板的 CSS Grid（`repeat(3, minmax(0, 1fr))`，照 `#meta帮助` 的 `.help-grid`）：
- * 0.5.2 换主题版式后不再在 JS 里切「行 → 列」，也就不需要补空单元格撑齐右边缘。
  */
 export function helpData() {
-  const helpGroups = GROUPS.map(g => ({
-    group: g.title,
-    list: COMMANDS.filter(c => c.ready && c.help !== false && moduleOf(c) === g.module).map(c => ({ title: c.cmd })),
-  })).filter(g => g.list.length)
+  const helpGroup = GROUPS.map(g => {
+    const list = COMMANDS.filter(c => c.ready && c.help !== false && c.module === g.module).map(c => ({
+      title: c.cmd,
+      desc: HELP_DESC[c.key] || c.desc,
+    }))
+    return { group: g.title, list }
+  }).filter(g => g.list.length)
 
-  return {
-    title: PLUGIN_TITLE,
-    helpGroups,
-  }
+  return { helpCfg, helpGroup }
 }
 
 /** 帮助图的纯文本回退（图挂了也得能看到命令） */
 export function helpText() {
   const data = helpData()
-  const lines = [data.title]
-  for (const g of data.helpGroups) {
+  const lines = [data.helpCfg.title]
+  for (const g of data.helpGroup) {
     lines.push("", `【${g.group}】`)
-    for (const item of g.list) lines.push(`· ${item.title}`)
+    for (const item of g.list) lines.push(`· ${item.title}　${item.desc}`)
   }
   return lines.join("\n")
 }

@@ -79,6 +79,50 @@
     .stat-grid {
       grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
     }
+    /* 数值格子与键值行同样按分组轮换配色（0.7.0 起）：
+       `#上限与刷新` 的每日上限 / 背包上限 / 刷新时间三块以前是纯灰底，
+       跟旁边四张有色的总览图摆在一起像没做完。底色走各自的 -soft 令牌，
+       只给「名字」和「数值」上强调色，不整块涂满 */
+    .tone-0 .stat-cell {
+      background: var(--gold-soft);
+      border-color: var(--gold-line);
+    }
+    .tone-1 .stat-cell {
+      background: var(--accent-soft);
+      border-color: var(--accent-line);
+    }
+    .tone-2 .stat-cell {
+      background: var(--purple-soft);
+      border-color: var(--purple-line);
+    }
+    .tone-3 .stat-cell {
+      background: var(--green-soft);
+      border-color: var(--green-line);
+    }
+    .tone-0 .stat-value {
+      color: var(--gold);
+    }
+    .tone-1 .stat-value {
+      color: var(--accent);
+    }
+    .tone-2 .stat-value {
+      color: var(--accent-2);
+    }
+    .tone-3 .stat-value {
+      color: var(--green);
+    }
+    .tone-0 .kv-name {
+      color: var(--gold);
+    }
+    .tone-1 .kv-name {
+      color: var(--accent);
+    }
+    .tone-2 .kv-name {
+      color: var(--accent-2);
+    }
+    .tone-3 .kv-name {
+      color: var(--green);
+    }
 
     /* ── 键值行：刷新时间那 12 条 ── */
     .kv-row {

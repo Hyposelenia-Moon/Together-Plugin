@@ -230,6 +230,28 @@ check("更新别名排在 Atlas 的 ^#(.+)$ 兜底之前（priority 越小越先
   must(inst.rule[0].permission === "master", "更新别名必须是 master 权限")
 })
 
+check("模块命令排在所有外部插件的抢占规则之前", () => {
+  /**
+   * 0.7.0 的回归：`#萌新锄地指南` 曾被 Meta-Plugin 的后缀式规则抢走
+   * （`CODEX_SUFFIX_RULE` 匹配一切以「攻略 / 指南」结尾的消息，它用 -100000 抢占）。
+   * 框架按 priority 升序派发、命中即 `return`，所以我们必须比下面每一个都小。
+   *
+   * 这张表是**固定快照**：上游改了抢占值不会让这里自动跟上，
+   * 但会在本机实测里重新暴露，比「什么都不盯」强。
+   */
+  const rivals = [
+    ["Meta 攻略/帮助（PREEMPT_PRIORITY）", -100000],
+    ["Atlas 快捷入口（atlasShortcut）", -99999],
+    ["miao 查询类（App）", 50],
+    ["Atlas 兜底 ^#(.+)$", 10000],
+  ]
+  for (const [name, value] of rivals) {
+    must(PRIORITY < value, `模块命令（${PRIORITY}）应排在 ${name}（${value}）之前`)
+  }
+  /** Axiu 抽卡记录排在最前（-1000000），但它只认 `^#更新抽卡记录$` 一类，与我们的命令不重叠 */
+  must(PRIORITY > -1000000, "不该压到 Axiu 抽卡记录（-1000000）之前，那是别人的命令面")
+})
+
 await check("本插件目录不是 git 仓库时，更新命令给人话而不是静默", async () => {
   /**
    * 本机 `plugins/Together-Plugin` 确实不是 git 仓库（开发目录另有 .git），
@@ -316,7 +338,7 @@ await check("resources/help/help-cfg.js 能单独 import（帮助文案不依赖
   must(typeof help.helpData === "function", "缺 helpData")
   must(typeof help.helpText === "function", "缺 helpText")
   const data = help.helpData()
-  must(Array.isArray(data.helpGroups) && data.helpGroups.length > 0, "helpData 的分组是空的")
+  must(Array.isArray(data.helpGroup) && data.helpGroup.length > 0, "helpData 的分组是空的")
 })
 
 check("定时任务的 fnc 是函数而不是方法名（框架是 await i.fnc() 直接调）", () => {
