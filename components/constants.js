@@ -16,7 +16,7 @@ export const PRIORITY = 4000
 /**
  * 更新简写的优先级（比三条模块命令更靠前）
  *
- * `#更新联机` 的竞争者是 Atlas-Plugin 的 `^#(.+)$` 兜底规则（默认 priority 10000）。
+ * `#联机更新` 的竞争者是 Atlas-Plugin 的 `^#(.+)$` 兜底规则（默认 priority 10000）。
  * 我们的模块命令是 4000，本来就跑在它前面；但更新是运维命令，一旦优先级被人为调到
  * Atlas 之后，症状是「发出去没反应」——消息被别的插件接住又不认识，比「抢了别人的命令」
  * 难查得多。所以单独给 3000，与模块命令留出余量。
@@ -311,19 +311,24 @@ export const COMMANDS = [
   {
     key: "updateSelf",
     module: "meta",
-    cmd: "#更新联机",
+    cmd: "#联机更新",
     app: "update",
     who: "master",
     out: "文本",
     ready: true,
     /**
-     * 三种写法都认（`#更新联机` 是本插件自己的简写，后两种是框架
-     * `plugins/other/update.js` 原本就支持的形式）。
+     * 只有一种写法：`#联机更新`。
      *
-     * `$` 结尾是必须的：不锚定的话 `#更新Together-Plugin 随便什么` 也会被我们接走。
+     * **不能写成 `#更新联机`**（0.6.1 改）：MCSM-Plugin 的 `apps/restart.js`
+     * 有一条 `^#(安?静)?(强制)?更新` 的 accept 前缀规则，命中就 `return 'return'`
+     * 吞掉整条消息；它再从消息里抠插件名，抠出「联机」后查不到目录，静默 `return false`。
+     * 把「更新」挪到后面，就落不进那个前缀了。
+     *
+     * 也**不保留旧名兼容**：旧名在装了 MCSM 的机器上本来就发不出效果，
+     * 留着只会让人以为命令还在。
      */
-    reg: /^#更新(?:联机|Together-Plugin|together-plugin)$/,
-    desc: "更新本插件，等价于 #更新Together-Plugin",
+    reg: /^#联机更新$/,
+    desc: "更新本插件（转发给框架的 #更新Together-Plugin）",
   },
 ]
 

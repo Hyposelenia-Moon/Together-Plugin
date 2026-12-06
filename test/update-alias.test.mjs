@@ -1,10 +1,13 @@
 /**
- * 更新别名：`#更新联机` 只做转发，不实现更新
+ * 更新别名：`#联机更新` 只做转发，不实现更新
  *
  * 这一套的重点不是「能更新」，而是**别把别人的命令吃掉**：
  * Atlas-Plugin 有一条 `^#(.+)$` 兜底规则，框架 `plugins/other/update.js` 的
- * `^#(安?静)?(强制)?更新` 也会命中 `#更新联机` 但认不出插件名、静默放行。
- * 所以这里既要验我们自己的正则边界，也要验「认不出时把命令让回去」。
+ * `^#(安?静)?(强制)?更新` 也会命中 `#更新…` 这类消息但认不出插件名、静默放行。
+ *
+ * 0.6.1 起命令名从 `#更新联机` 改成 `#联机更新`：MCSM-Plugin 的 `apps/restart.js`
+ * 用 `^#(安?静)?(强制)?更新` 做 accept 前缀拦截，命中就 `return 'return'`，
+ * 以「更新」开头的命令在装了它的机器上会被整条吞掉。这里也钉住这一点。
  *
  * 真机的 git / 依赖 / 重启不在这里跑（套件里没有 git 仓库，也不该跑）。
  */
@@ -28,18 +31,32 @@ const { COMMANDS, PLUGIN, UPDATE_PRIORITY } = constants
 
 const cmd = COMMANDS.find(c => c.key === "updateSelf")
 
-check("命令清单里有 #更新联机，且标为 ready、master、挂在 update app 上", () => {
+check("命令清单里有 #联机更新，且标为 ready、master、挂在 update app 上", () => {
   must(cmd, "COMMANDS 里没有 updateSelf")
   must(cmd.ready === true, "updateSelf 应标记为 ready")
   must(cmd.who === "master", `updateSelf 的 who 应是 master，实际 ${cmd.who}`)
   must(cmd.app === "update", `updateSelf 应挂在 update app 上，实际 ${cmd.app}`)
 })
 
-check("正则认三种写法，但不越界", () => {
-  for (const msg of ["#更新联机", "#更新Together-Plugin", "#更新together-plugin"]) must(cmd.reg.test(msg), `应匹配「${msg}」`)
+check("只认整串 #联机更新，旧名与尾巴一律不接", () => {
+  must(cmd.reg.test("#联机更新"), "应匹配「#联机更新」")
   /** 尾随内容不接：接了我们也不知道框架该怎么处理，反而挡掉了框架自己的 #强制更新 */
-  for (const msg of ["#更新联机 强制", "#更新Together-Plugin 多余", "#更新", "#更新日志", "#更新联机x"]) {
+  for (const msg of ["#联机更新 强制", "#联机更新多余", "#联机", "#更新联机", "#更新Together-Plugin"]) {
     must(!cmd.reg.test(msg), `不该匹配「${msg}」`)
+  }
+})
+
+check("命令名不以「更新」开头（否则会被 MCSM-Plugin 的 accept 前缀吞掉）", () => {
+  /**
+   * MCSM-Plugin `apps/restart.js` 的 `accept()`：
+   *   if (/^#(安?静)?(强制)?更新/.test(e.msg)) { ... return 'return' }
+   * 框架 `loader.js` 拿到 `'return'` 就直接结束派发，后面的插件一个都看不到。
+   * 所以本插件的命令名必须避开这个前缀。
+   */
+  const mcsmPrefix = /^#(安?静)?(强制)?更新/
+  must(!mcsmPrefix.test(cmd.cmd), `命令名「${cmd.cmd}」会被 MCSM-Plugin 的 accept 前缀吞掉`)
+  for (const other of COMMANDS) {
+    must(!mcsmPrefix.test(other.cmd), `命令「${other.cmd}」以「#更新」开头，会被 MCSM-Plugin 吞掉`)
   }
 })
 
@@ -112,13 +129,13 @@ await check("forwardUpdate 把消息换成框架认得的插件名，且不动�
   process.env.TOGETHER_BOT_ROOT = fakeRoot
   try {
     globalThis.__forwarded = null
-    const e = { isGroup: true, isMaster: true, group_id: "100000001", user_id: "200000002", msg: "#更新联机" }
+    const e = { isGroup: true, isMaster: true, group_id: "100000001", user_id: "200000002", msg: "#联机更新" }
     const out = await update.forwardUpdate(e)
     must(out === true, `框架的 update() 应被调用并返回 true，实际 ${out}`)
     must(globalThis.__forwarded, "框架的 update() 没有被调用")
     must(globalThis.__forwarded.msg === update.FORWARD_MSG, `影子事件的 msg 应为 ${update.FORWARD_MSG}，实际 ${globalThis.__forwarded.msg}`)
     must(globalThis.__forwarded.groupId === "100000001", "影子事件应继承原事件的字段")
-    must(e.msg === "#更新联机", `原事件的 msg 不该被改，实际 ${e.msg}`)
+    must(e.msg === "#联机更新", `原事件的 msg 不该被改，实际 ${e.msg}`)
   } finally {
     if (prev === undefined) delete process.env.TOGETHER_BOT_ROOT
     else process.env.TOGETHER_BOT_ROOT = prev
@@ -129,7 +146,7 @@ await check("forwardUpdate 在目录不是 git 仓库时抛 ValidationError，�
   const prev = process.env.TOGETHER_BOT_ROOT
   process.env.TOGETHER_BOT_ROOT = fakeRoot
   try {
-    const e = { isGroup: true, isMaster: true, msg: "#更新联机" }
+    const e = { isGroup: true, isMaster: true, msg: "#联机更新" }
     let err = null
     try {
       await update.forwardUpdate(e, { dir: tmpDir("still-no-git") })

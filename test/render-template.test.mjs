@@ -326,7 +326,7 @@ check("每条命令都落在正确的帮助分组里（没被兜底规则吞掉�
   for (const g of helpData().helpGroups) for (const item of g.list) where[item.title] = g.group
   const expect = {
     "#联机帮助": "帮助与运维",
-    "#更新联机": "帮助与运维",
+    "#联机更新": "帮助与运维",
     "#周报开关": "群周报",
     "#生日开关": "生日与周年",
     "#组队开关": "联机",

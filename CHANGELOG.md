@@ -1,3 +1,15 @@
+# 0.6.1
+
+更新别名 `#更新联机` 改名为 **`#联机更新`**：旧名在装了 MCSM-Plugin 的机器上会被整条吞掉。
+
+- **根因**：MCSM-Plugin 的 `apps/restart.js` 在 `accept()` 里用 `/^#(安?静)?(强制)?更新/` 做**前缀匹配**（没有 `$`），命中就 `return 'return'`；框架 `lib/plugins/loader.js` 先跑 `accept()`，拿到 `'return'` 直接结束派发，后面的插件一个都看不到。它再从消息里抠插件名（`msg.replace(/#(安?静)?(强制)?更新(日志)?/, '')`），`#更新联机` 抠出「联机」，去查 `plugins/联机/.git` 等三种拼法全不存在 → 静默 `return false`，用户看到的是「发了没反应」
+- `components/constants.js`：`updateSelf` 的 `cmd` 改为 `#联机更新`，`reg` 从 `/^#更新(?:联机|Together-Plugin|together-plugin)$/` 改为 `/^#联机更新$/`——把「更新」挪到词尾，就落不进 MCSM 的前缀
+- **旧名不保留兼容**：`#更新联机` 在那台机器上本来就发不出效果，留着只会让人以为命令还在
+- 转发逻辑一行未动：`modules/update/index.js` 的 `FORWARD_MSG` 仍是 `#更新Together-Plugin`（框架的 `getPlugin()` 认目录名）
+- 要强制更新本插件，直接发框架的 `#强制更新Together-Plugin`
+- 套件：`update-alias` 的「三种写法」改为「只认整串 `#联机更新`、旧名不复活」，并**新增一条**「所有命令都不以 `#更新` 开头」——逐条扫 `COMMANDS`，防止以后又加回被吞的名字；`smoke-imports` 的示例串与负向断言同步
+- 文档：`功能与命令.md`（§1 命令表、§2 规则、§5 整节重写含根因）、`架构.md`、`设计文档.md`（套件表、命令表脚注）、`README.md`、`test/README.md`、`AGENTS.md` 同步
+
 # 0.6.0
 
 路线模块**五条总览命令全部改成 HTML 出图**，正文（表格 / 清单 / 文档链接）画进图里，不再依赖静态 PNG 与纯文本。

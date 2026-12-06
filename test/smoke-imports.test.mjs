@@ -130,7 +130,7 @@ check("每条 ready 命令的正则都能匹配自己的示例串", () => {
     founding: "#建群日 2024-01-01",
     reportShow: "#周报",
     reportSwitch: "#周报开关",
-    updateSelf: "#更新联机",
+    updateSelf: "#联机更新",
   }
   const failed = []
   for (const c of COMMANDS) {
@@ -208,12 +208,10 @@ check("所有命令正则都以 `^#` 开头，且没有 `^#?` 可选写法（202
   }
 })
 
-check("更新别名三种写法都认，且不越界吃别的命令", () => {
-  for (const msg of ["#更新联机", "#更新Together-Plugin", "#更新together-plugin"]) {
-    must(REG.updateSelf.test(msg), `更新别名应匹配「${msg}」`)
-  }
-  /** 不带 `$` 的话，带尾巴的消息会被我们接走，框架那边反而认不出插件名 */
-  for (const msg of ["#更新联机 强制", "#更新Together-Plugin 多余", "#更新", "#更新日志"]) {
+check("更新别名只认整串 #联机更新，旧名不复活", () => {
+  must(REG.updateSelf.test("#联机更新"), "更新别名应匹配「#联机更新」")
+  /** 旧名 `#更新联机` 在装了 MCSM-Plugin 的机器上会被它的 accept 前缀吞掉，已废弃 */
+  for (const msg of ["#联机更新 强制", "#更新联机", "#更新Together-Plugin", "#更新", "#更新日志"]) {
     must(!REG.updateSelf.test(msg), `更新别名不该匹配「${msg}」`)
   }
 })
@@ -238,7 +236,7 @@ await check("本插件目录不是 git 仓库时，更新命令给人话而不�
    * 所以这条在真机上会真的走到；桩里没有框架更新模块，但这里先被 `.git` 检查拦住。
    */
   const inst = new apps.TogetherUpdate()
-  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#更新联机", reply: () => {} }
+  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#联机更新", reply: () => {} }
   sent.length = 0
   const out = await inst.updateSelf()
   must(out !== false, "更新命令不该 return false（那会把命令让给别的插件）")

@@ -47,7 +47,7 @@ npm install --no-save --no-audit --no-fund "yaml@^2.9.1" "art-template@^4.13.2"
 | `ui-baseline.test.mjs` | UI 基线：从 miao 的 `common.css` 读出版心 600px、`.head-box .title` 36px、`.cont` 圆角与 `card-bg.png`、金 `#d3bc8e`、`.copyright` 14px、三族字体、hydro 底图，与本插件模板比对；miao 改版这里先红 |
 | `smoke-imports.test.mjs` | 入口：`index.js` 导出的七个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、`#路线` 与 `#路线开关` 各走各的、更新别名排在 Atlas 兜底之前、`#周报` 数据不足时回人话而不是 `return false`、出图成功 `return true` / 回退文本 `return false`、task 的 `fnc` 是函数 |
 | `route-query.test.mjs` | 路线：词条表 id/title 唯一、分类与刷新周期都在枚举里、别名不跨词条撞车、图片路径等于 `img/<分类>/<id>.jpg`；`normalize` 全角转半角；五级降级（标题精确 / 别名精确 / 唯一包含 / 多命中给候选 / 没找到）、不做模糊纠错、空泛词当没写词条；五个总览的文本回退；图缺时 `showBoard` 仍 `return true`、私聊抛 `ValidationError`；图都到位时逐张核对大小（没图就跳过） |
-| `update-alias.test.mjs` | 更新别名：`#更新联机` 的正则边界（不越界吃 `#更新联机 强制`）、转发串是插件目录名、优先级 3000 排在 Atlas 兜底（10000）之前、影子事件只换 `msg` 不污染原事件、目录不是 git 仓库时抛人话而不是静默 |
+| `update-alias.test.mjs` | 更新别名：`#联机更新` 只认整串（旧名 `#更新联机` 不复活）、命令名不以「更新」开头（避开 MCSM-Plugin 的 accept 前缀吞消息）、转发串是插件目录名、优先级 3000 排在 Atlas 兜底（10000）之前、影子事件只换 `msg` 不污染原事件、目录不是 git 仓库时抛人话而不是静默 |
 | `coop-time.test.mjs` | 时间解析：三种写法、跨天跨月跨年、`02-29` 平年顺延、超 `scheduleMaxDays` 拒绝、非法输入一律报错不猜、目标里的数字与冒号不误切 |
 | `coop-state.test.mjs` | 状态机：建队与上限、一人一队、满员、上下车、队长顺延、自动解散、收车 / 解散 / 到期、提前提醒不重发、重启自愈的 30 分钟窗口 |
 | `coop-stats.test.mjs` | 统计：`done` 才计、`expired` 与解散不计、`goals` 只留前 5、`lastPlayAt` 取最大、`recent` 截断到 20 条 |
