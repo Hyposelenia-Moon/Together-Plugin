@@ -6,233 +6,235 @@
   {{if miaoReady}}
   <link rel="preload" href="{{fontBody}}" as="font" type="font/woff" crossorigin />
   <link rel="preload" href="{{fontNumber}}" as="font" type="font/woff" crossorigin />
-  <link rel="preload" href="{{fontDisplay}}" as="font" type="font/woff" crossorigin />
   {{/if}}
-  <link rel="stylesheet" type="text/css" href="{{cssHref}}" />
+  <link rel="stylesheet" type="text/css" href="{{themeBaseCss}}" />
+  <link rel="stylesheet" type="text/css" href="{{themeComponentsCss}}" />
   <style>
-    /* 只写 miao 没管、本页独有的排版；其余一律沿用 miao 的 common.css（§11.1） */
-    body {
-      background-color: #0d1117;
-    }
-    .container {
-      padding-bottom: 0;
-    }
-    /* 卡片加一圈细描边（照 Meta-Plugin 的 .card：`border: 1px solid var(--line)`），
-       miao 的 .cont 本身只有 box-shadow，在深色底图上边界会糊掉 */
-    .cont {
-      border: 1px solid rgba(255, 255, 255, 0.16);
-    }
-    /* 卡内分节标题左侧挂一条金色竖线（照 Meta 的 .card-title） */
-    .cont-title {
-      border-left: 4px solid #d3bc8e;
-    }
-    .head-box .label span {
-      color: #d3bc8e;
-    }
-    /* 队伍卡：标题条里放编号 + 目标，右侧挂状态徽标 */
+    /* 联机列表页：页头 + 每队一张内容卡 + 页脚
+       （骨架、类名、字号、间距、配色一律照 Meta-Plugin 的页面；颜色只引用 :root 令牌） */
+
+    /* 队伍标题条：编号 + 目标占满一行，右侧挂徽标与时间 */
     .team-title {
       display: flex;
       align-items: baseline;
       gap: 10px;
     }
-    .team-title .id {
-      font-family: {{fontFamily}};
-      color: #d3bc8e;
+    .team-title .team-id {
       flex: none;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
     }
-    .team-title .goal {
+    .team-title .team-goal {
       flex: 1;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .team-title .badge {
+    .team-title .tag {
       flex: none;
-      font-size: 12px;
-      color: #d3bc8e;
-      background: rgba(211, 188, 142, 0.14);
-      border-radius: 4px;
-      padding: 1px 6px;
-      font-weight: normal;
+      font-size: 15px;
+      padding: 0 8px;
+      font-weight: 400;
     }
-    .team-title .badge.full {
-      color: #e85656;
-      background: rgba(232, 86, 86, 0.14);
+    /* 满员用警示红（预约仍用金色，到点前还能上车） */
+    .team-title .tag-warn {
+      color: var(--red);
+      border-color: var(--red-line);
     }
-    .team-title .meta {
-      margin-left: auto;
+    .team-title .team-meta {
       flex: none;
-      color: #aaa;
-      font-size: 12px;
-      font-weight: normal;
+      font-size: 17px;
+      font-weight: 400;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
     }
-    /* 成员行：照 miao 的 .cont-table 斑马行，48px 圆头像 */
-    .cont-table .td {
-      padding: 6px 15px;
-      vertical-align: middle;
-    }
-    .member-face {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      border: 2px solid #fff;
-      box-shadow: 1px 1px 3px 0 #000;
-      background-color: rgba(211, 188, 142, 0.25);
-      background-size: cover;
-      background-position: center;
-      color: #d3bc8e;
-      font-size: 20px;
-      line-height: 44px;
-      text-align: center;
-      flex: none;
-    }
-    .member-face.fallback {
-      line-height: 44px;
-    }
-    .member-line {
+
+    /* 成员行：头像 + 昵称/游戏名 + 右侧 UID */
+    .member-row {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
+      padding: 7px 2px;
+      border-bottom: 1px solid var(--line-soft);
     }
-    .member-line .nick {
-      font-size: 16px;
-      color: #fff;
+    .member-row:last-child {
+      border-bottom: none;
+    }
+    .member-row .avatar {
+      flex: none;
+      width: 48px;
+      height: 48px;
+    }
+    .member-row .avatar-text {
+      font-size: 15px;
+    }
+    .member-main {
+      flex: 1;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
-    .member-line .owner-tag {
-      flex: none;
-      color: #d3bc8e;
-      font-size: 12px;
-      border: 1px solid rgba(211, 188, 142, 0.5);
-      border-radius: 3px;
-      padding: 0 4px;
-    }
-    .member-line .uid {
-      flex: none;
-      margin-left: auto;
-      color: #aaa;
-      font-size: 14px;
-    }
-    .member-line .game {
-      flex: none;
-      color: #d3bc8e;
-      font-size: 14px;
-    }
-    .empty-seat {
-      color: #aaa;
-      font-size: 14px;
-      padding: 8px 15px;
-    }
-    .empty-seat .join {
-      color: #d3bc8e;
-    }
-    .recent .cont-body {
-      padding: 6px 15px;
-    }
-    .recent-line {
+    .member-name {
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 14px;
-      padding: 3px 0;
+      font-size: 19px;
+      color: var(--text);
+      min-width: 0;
     }
-    .recent-line .goal {
-      flex: 1;
+    .member-name .nick {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .recent-line .label {
+    .member-name .tag {
       flex: none;
-      color: #aaa;
+      font-size: 14px;
+      padding: 0 7px;
     }
-    .recent-line .when {
+    .member-sub {
+      margin-top: 2px;
+      font-size: 16px;
+      color: var(--muted);
+    }
+    .member-uid {
       flex: none;
-      color: #aaa;
+      font-size: 17px;
+      color: var(--muted-2);
+      font-variant-numeric: tabular-nums;
     }
-    .notice {
-      padding: 12px 5px 5px;
+
+    /* 空位提示：弱化文字 + 金色上车命令 */
+    .seat-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 2px 3px;
+      font-size: 18px;
+      color: var(--muted);
+    }
+    .seat-row .join {
+      color: var(--gold);
+    }
+
+    /* 最近结束：三行小字，右侧时间 */
+    .recent-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 2px;
+      border-bottom: 1px solid var(--line-soft);
+      font-size: 18px;
+    }
+    .recent-row:last-child {
+      border-bottom: none;
+    }
+    .recent-row .label {
+      flex: none;
+      color: var(--muted-2);
+    }
+    .recent-row .goal {
+      flex: 1;
+      min-width: 0;
+      color: var(--text-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .recent-row .when {
+      flex: none;
+      color: var(--muted-2);
+    }
+
+    /* 提示语：落在页脚上方的一行弱化文字 */
+    .page-tip {
+      padding: 6px 2px 0;
+      font-size: 17px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* 唯一适配点：@font-face 由 font.js 生成后内联（字体引用 miao，不复制进仓库）；
+       元素底同理，指向 miao 的 bg-hydro.webp，取不到时回落到主题的柔和渐变 */
+    {{@themeFontFace}}
+    :root {
+      {{@themeArt}}
     }
   </style>
 </head>
-<body class="elem-{{elem}} default-mode" {{sys.scale}}>
-  <div class="container elem-bg" id="container">
-    <div class="head-box">
-      <div class="title">{{title}}
-        <div class="label">{{groupName}} · <span>{{summaryText}}</span></div>
-      </div>
-    </div>
-
-    {{if empty}}
-    <div class="cont">
-      <div class="cont-title">暂无队伍</div>
-      <div class="cont-body">
-        <div class="empty-seat">{{emptyTip}}</div>
-      </div>
-    </div>
-    {{else}}
-    {{each teams team}}
-    <div class="cont team">
-      <div class="cont-title">
-        <div class="team-title">
-          <span class="id">#{{team.id}}</span>
-          <span class="goal">{{team.goal}}</span>
-          <span class="badge{{if team.full}} full{{/if}}">{{team.badge}}</span>
-          <span class="meta">{{team.timeText}} · {{team.count}}/{{team.capacity}} 人</span>
+<body class="page--elem" style="zoom:{{renderScale}}">
+  <div class="page page--elem">
+    <div class="page-inner">
+      <div class="card head-card">
+        <div class="header">
+          <div class="game-name">Together-Plugin · 联机</div>
+          <div class="title">{{title}}</div>
+          <div class="subtitle">{{groupName}} · {{summaryText}}</div>
         </div>
       </div>
-      <div class="cont-table">
-        {{each team.members member}}
-        <div class="tr">
-          <div class="td">
-            <div class="member-line">
-              {{if member.avatar}}
-              <span class="member-face" style="background-image:url({{member.avatar}})"></span>
-              {{else}}
-              <span class="member-face fallback">{{member.initial}}</span>
-              {{/if}}
-              <span class="nick">{{member.nickname}}</span>
-              {{if member.isOwner}}<span class="owner-tag">车头</span>{{/if}}
-              {{if member.nameText}}<span class="game">{{member.nameText}}</span>{{/if}}
-              {{if member.uidText}}<span class="uid">{{member.uidText}}</span>{{/if}}
-            </div>
+
+      {{if empty}}
+      <div class="empty-hint">{{emptyTip}}</div>
+      {{else}}
+      {{each teams team}}
+      <div class="card body-card">
+        <div class="card-title">
+          <div class="team-title">
+            <span class="team-id">#{{team.id}}</span>
+            <span class="team-goal">{{team.goal}}</span>
+            <span class="tag{{if team.full}} tag-warn{{else if team.scheduled}} tag-lvl{{/if}}">{{team.badge}}</span>
+            <span class="team-meta">{{team.timeText}} · {{team.count}}/{{team.capacity}} 人</span>
           </div>
+        </div>
+
+        {{each team.members member}}
+        <div class="member-row">
+          <div class="avatar">
+            {{if member.avatar}}
+            <img class="avatar-img" src="{{member.avatar}}" />
+            {{else}}
+            <div class="avatar-text">{{member.initial}}</div>
+            {{/if}}
+          </div>
+          <div class="member-main">
+            <div class="member-name">
+              <span class="nick">{{member.nickname}}</span>
+              {{if member.isOwner}}<span class="tag tag-lvl">车头</span>{{/if}}
+            </div>
+            {{if member.nameText}}
+            <div class="member-sub">{{member.nameText}}</div>
+            {{/if}}
+          </div>
+          {{if member.uidText}}<span class="member-uid">{{member.uidText}}</span>{{/if}}
         </div>
         {{/each}}
+
         {{if team.empty}}
-        <div class="tr">
-          <div class="td">
-            <div class="empty-seat">还差 {{team.empty}} 人 · <span class="join">{{team.joinHint}}</span></div>
-          </div>
-        </div>
+        <div class="seat-row">还差 {{team.empty}} 人 · <span class="join">{{team.joinHint}}</span></div>
         {{/if}}
       </div>
-    </div>
-    {{/each}}
-    {{/if}}
+      {{/each}}
+      {{/if}}
 
-    {{if recent.length}}
-    <div class="cont recent">
-      <div class="cont-title">{{recentTitle}}</div>
-      <div class="cont-body">
+      {{if recent.length}}
+      <div class="card body-card">
+        <div class="card-title card-title-purple">{{recentTitle}}</div>
         {{each recent item}}
-        <div class="recent-line">
+        <div class="recent-row">
           <span class="label">{{item.label}}</span>
           <span class="goal">#{{item.id}} {{item.goal}}</span>
           <span class="when">{{item.timeText}}</span>
         </div>
         {{/each}}
       </div>
-    </div>
-    {{/if}}
+      {{/if}}
 
-    <div class="notice">{{tip}}</div>
-    <div class="copyright">Created By {{yunzaiName}} <span class="version">{{yunzaiVersion}}</span> &amp; Together-Plugin <span class="version">{{version}}</span></div>
+      <div class="page-tip">{{tip}}</div>
+
+      <div class="card foot-card">
+        <div class="copyright">Created By {{yunzaiName}} <span class="version">{{yunzaiVersion}}</span> &amp; Together-Plugin <span class="version">{{version}}</span></div>
+      </div>
+    </div>
   </div>
 </body>
 </html>

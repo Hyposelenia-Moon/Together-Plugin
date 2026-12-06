@@ -88,26 +88,31 @@ if (!miaoOk) {
   check("我们的模板依赖的 miao 资源都还在磁盘上", () => {
     const common = commonData()
     must(common.miaoReady, "miaoReady 应为真")
+    /** 主题页只用 miao 的三样东西：字体（@font-face）、元素底图、头像与立绘 */
     for (const [name, url] of [
-      ["common.css", common.cssHref],
-      ["card-bg.png", common.cardBg],
-      ["logo.png", common.logo],
       ["bg-hydro.webp", common.elemBg],
+      ["HYWH-65W.woff", common.fontBody],
+      ["tttgbnumber.woff", common.fontNumber],
+    ]) {
+      must(typeof url === "string" && url.startsWith("file://"), `${name} 没有解析成 file:// 地址`)
+      must(fs.existsSync(new URL(url)), `${name} 在磁盘上不存在：${url}`)
+    }
+    for (const [name, url] of [
+      ["theme/base.css", common.themeBaseCss],
+      ["theme/components.css", common.themeComponentsCss],
     ]) {
       must(typeof url === "string" && url.startsWith("file://"), `${name} 没有解析成 file:// 地址`)
       must(fs.existsSync(new URL(url)), `${name} 在磁盘上不存在：${url}`)
     }
   })
 
-  check("模板里没有硬编码的色值/字号（视觉一律交给 miao 的样式表）", () => {
-    /** 只允许这几个，且每个都是 miao 自己也在用的值（金色强调、满员红、达标绿、灰字、深底） */
-    const allowed = new Set(["#d3bc8e", "#e85656", "#90e800", "#aaa", "#888", "#eee", "#fff", "#000", "#0d1117"])
+  check("模板里没有硬编码的色值（视觉一律交给 :root 令牌）", () => {
+    /** 主题页的颜色只允许来自 `--*` 令牌；`{{@themeFontFace}}` / `{{@themeArt}}` 注入的串不算模板自己的 */
     for (const tpl of Object.values(TPL)) {
       const html = readText(`resources/${tpl}.html`)
       const style = html.slice(html.indexOf("<style>"), html.indexOf("</style>"))
       const found = style.match(/#[0-9a-fA-F]{3,6}\b/g) ?? []
-      const extra = [...new Set(found)].filter(c => !allowed.has(c.toLowerCase()) && !allowed.has(c))
-      must(extra.length === 0, `${tpl} 里出现了计划外的硬编码色值：${extra.join("、")}`)
+      must(found.length === 0, `${tpl} 里出现了硬编码色值：${found.join("、")}（应改用 var(--*)）`)
     }
   })
 }

@@ -193,6 +193,20 @@ check("每条命令都写了 module，且是 MODULES 或 meta 之一", () => {
   must(bad.length === 0, `这些命令的 module 字段不对：${bad.join("、")}`)
 })
 
+check("所有命令正则都以 `^#` 开头，且没有 `^#?` 可选写法（2026-12-06 用户定）", () => {
+  /** 框架不会替我们补 `#`（只有 `/→#`、`＃`/`井` 两种改写），裸词必须不认领 */
+  for (const c of COMMANDS) {
+    const src = String(c.reg)
+    must(src.startsWith("/^#"), `${c.key} 的正则没有以 ^# 开头：${src}`)
+    must(!src.startsWith("/^#?"), `${c.key} 的正则写成了可选 #：${src}`)
+  }
+  /** 反面：去掉 `#` 之后一个都不该命中 */
+  for (const c of COMMANDS) {
+    const bare = c.cmd.replace(/^#/, "").split(/\s+/)[0]
+    must(!c.reg.test(bare), `${c.key} 的正则不该匹配裸词「${bare}」`)
+  }
+})
+
 check("更新别名三种写法都认，且不越界吃别的命令", () => {
   for (const msg of ["#更新联机", "#更新Together-Plugin", "#更新together-plugin"]) {
     must(REG.updateSelf.test(msg), `更新别名应匹配「${msg}」`)

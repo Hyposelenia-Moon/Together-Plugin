@@ -34,33 +34,18 @@ const moduleOf = cmd => cmd.module
  *
  * `help: false` 的命令（如 `#路线 <词条>`）不进帮助页：它们是发出去给二级内容的入口，
  * 占着总表只会把真正要人记的命令挤下去。
+ *
+ * 列数交给模板的 CSS Grid（`repeat(3, minmax(0, 1fr))`，照 `#meta帮助` 的 `.help-grid`）：
+ * 0.5.2 换主题版式后不再在 JS 里切「行 → 列」，也就不需要补空单元格撑齐右边缘。
  */
 export function helpData() {
-  /** 每行几列：照 miao 帮助页的三列（`resources/help/index.css` 的 `.help-table .td`） */
-  const colCount = 3
-
-  const helpGroups = GROUPS.map(g => {
-    const list = COMMANDS.filter(c => c.ready && c.help !== false && moduleOf(c) === g.module).map(c => ({ title: c.cmd }))
-    /**
-     * 摊平成「行 → 列」交给模板
-     *
-     * 不用模板里现算：art-template 4.x 的 `{{set}}` 做不了二维切分，
-     * 而 `<% %>` 原始语句在编译期就跑、拿不到 `each` 的作用域变量。
-     * 在 JS 里切好，模板只做 `{{each rows}}` 两层循环。
-     */
-    const rows = []
-    for (let i = 0; i < list.length; i += colCount) {
-      const cells = list.slice(i, i + colCount)
-      /** 补齐空列，否则最后一行的单元格宽度会被内容撑开，表格右边缘不齐 */
-      while (cells.length < colCount) cells.push(null)
-      rows.push({ cells })
-    }
-    return { group: g.title, list, rows }
-  }).filter(g => g.list.length)
+  const helpGroups = GROUPS.map(g => ({
+    group: g.title,
+    list: COMMANDS.filter(c => c.ready && c.help !== false && moduleOf(c) === g.module).map(c => ({ title: c.cmd })),
+  })).filter(g => g.list.length)
 
   return {
     title: PLUGIN_TITLE,
-    colCount,
     helpGroups,
   }
 }

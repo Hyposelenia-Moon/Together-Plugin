@@ -1,3 +1,19 @@
+# 0.5.2
+
+UI 全线换成 **Meta-Plugin 的主题**（用户指定以 `#meta帮助` 的代码样式为准），五个模板重做，旧的 miao layout 与分档缩放整体删除。
+
+- 新增 `resources/common/theme/base.css`（220 行，9.0KB）与 `theme/components.css`（540 行，16.1KB）：逐字照抄 Meta-Plugin，**只改两处**——`@font-face` 移出（改由模板注入，因为字体引用 miao 的绝对路径）、`.page--elem` 默认底图从 Meta 的 `page-hydro.webp` 改为 `none`（改由模板注入 miao 的 `bg-hydro.webp`）
+- 五个模板全部重写为 `page--elem` + `.page-inner` + `head-card` / `body-card` / `foot-card`：帮助、联机列表、生日贺卡（单人 / 合并 / 周年三种形态）、群周报、路线菜单
+- 缩放改为**唯一一条路**：`<body style="zoom:{{renderScale}}">`，`RENDER_SCALE = 1.5`。删除 `sys.scale`、`scaleAttr()`、`LIMITS.renderScale`、`TPL_SCALE`——`transform:scale` 不参与布局，长图会被裁；`zoom` 参与布局，框架 `body.boundingBox()` 量得到放大后的高度
+- `commonData()` 重写：删 `cssHref` / `cardBg` / `logo` / `fontFamily` / `fontDisplay`；加 `themeBaseCss` / `themeComponentsCss` / `themeFontFace` / `themeArt` / `renderScale`
+- `components/font.js` 加 `themeFontFaceCss()`：生成族名 `YS` / `Number` 的 `@font-face`，指向 miao 的 `HYWH-65W.woff` / `tttgbnumber.woff`；miao 缺席返回空串，字体回落系统字体
+- `resources/help/help-cfg.js` 去掉 `colCount` 与「行 → 列」二维切分：列数交给 CSS Grid，`helpData()` 只给 `{ title, helpGroups:[{group, list:[{title}]}] }`
+- 帮助页按 Meta `codex/help.html` 重做：`.help-group` 分组条（`--card-2` 底 + 4px 蓝左线 + 8px 圆角）、`.help-grid` 三列、`.entry-cmd` 19px 金色；**命令之间不画分割线**
+- 路线菜单的 `.entry-row` 同样去掉 `border-bottom`，只靠 `padding` 分距（用户 2026-12-06 定：指令之间不用分割线）
+- 删除 `resources/common/base.css`（旧兜底样式，已无人引用）
+- 套件：`render-template` 的「模板都走 miao layout」「link cssHref」「miao 类名」三条断言改成主题口径（新增「模板都走主题版式」「模板 link 的是 theme/ 下两份样式表」「模板用的是主题卡片结构」）；`ui-baseline` 的资源清单改为 `elemBg` / `fontBody` / `fontNumber` / 两份主题 CSS，色值白名单改成「模板 `<style>` 里一个十六进制色值都不许有」
+- 文档：`模块-出图与风格.md` 整册重写（§1 视觉基线、§6 演进史与「与 Meta 的两处差异」）；`架构.md`、`设计文档.md`（D8、v10）、四个模块册、`待办与规划.md` 同步
+
 # 0.5.1
 
 路线模块改成**三级结构**，并补上缺图时的通用占位图。帮助页精简为只留入口。

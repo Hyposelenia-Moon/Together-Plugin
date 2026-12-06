@@ -10,7 +10,7 @@ import "./env.mjs"
 import fs from "node:fs"
 import path from "node:path"
 import template from "art-template"
-import { TPL, commonData, hasTpl, scaleAttr, templateData, tplFile } from "../components/render.js"
+import { TPL, commonData, hasTpl, templateData, tplFile } from "../components/render.js"
 import { COMMANDS } from "../components/constants.js"
 import { boardData } from "../modules/coop/view.js"
 import { cardData } from "../modules/birthday/view.js"
@@ -140,47 +140,53 @@ check("模板里没有 art-template 4.x 不认的注释语法 {{* … *}}", () =
   must(bad.length === 0, `这些模板用了不支持的注释语法：${bad.join("、")}`)
 })
 
-check("模板都走 miao 的 layout 结构（body 带 elem- 类，缩放交给 {{sys.scale}}）", () => {
+check("模板都走主题版式（.page.page--elem > .page-inner > .card，缩放交给 zoom）", () => {
+  /**
+   * 0.5.2 起**全部五个模板**统一到 `resources/common/theme/` 这套样式（照抄 Meta-Plugin），
+   * 不再有 miao 的 `.container.elem-bg` + `{{sys.scale}}` 那条老路。
+   */
   for (const tpl of Object.values(TPL)) {
     const html = readText(`resources/${tpl}.html`)
-    must(/<body class="elem-\{\{elem\}\} default-mode" \{\{sys\.scale\}\}>/.test(html), `${tpl} 的 body 应为 miao layout 的 elem + sys.scale 形态`)
-    must(html.includes('class="container elem-bg"'), `${tpl} 缺少 miao 的 .container.elem-bg`)
-    must(!/transform:\s*scale\(\{\{renderScale\}\}\)/.test(html), `${tpl} 不该自己写 transform:scale（会与 sys.scale 叠加）`)
+    must(/<body class="page--elem" style="zoom:\{\{renderScale\}\}">/.test(html), `${tpl} 的 body 应为 <body class="page--elem" style="zoom:{{renderScale}}">`)
+    must(html.includes('class="page page--elem"'), `${tpl} 缺少主题的 .page.page--elem`)
+    must(html.includes('class="page-inner"'), `${tpl} 缺少主题的 .page-inner`)
+    must(!/\{\{sys\.scale\}\}/.test(html), `${tpl} 不该再用 {{sys.scale}}（缩放统一走 zoom）`)
+    must(!/transform:\s*scale\(/.test(html), `${tpl} 不该再写 transform:scale（zoom 已经参与布局）`)
+    must(!html.includes('class="container elem-bg"'), `${tpl} 不该再套 miao 的 .container.elem-bg`)
   }
 })
 
-check("模板 link 的是 cssHref（miao 在 → miao 的 common.css；不在 → 本插件 base.css）", () => {
+check("模板 link 的是 theme/ 下的两份主题样式表", () => {
   const common = commonData()
-  must(typeof common.cssHref === "string" && common.cssHref.startsWith("file://"), `cssHref 应为 file:// 地址，实际 ${common.cssHref}`)
-  if (common.miaoReady) {
-    must(common.cssHref.endsWith("/common/common.css"), `miao 在场时应 link miao 的 common.css，实际 ${common.cssHref}`)
-  } else {
-    must(common.cssHref.endsWith("/common/base.css"), `miao 缺席时应 link 本插件 base.css，实际 ${common.cssHref}`)
+  for (const css of [common.themeBaseCss, common.themeComponentsCss]) {
+    must(typeof css === "string" && css.startsWith("file://"), `主题样式表应为 file:// 地址，实际 ${css}`)
+    must(fs.existsSync(new URL(css)), `主题样式表不存在：${css}`)
   }
+  must(common.themeBaseCss.endsWith("/common/theme/base.css"), `themeBaseCss 应指向 theme/base.css，实际 ${common.themeBaseCss}`)
+  must(common.themeComponentsCss.endsWith("/common/theme/components.css"), `themeComponentsCss 应指向 theme/components.css，实际 ${common.themeComponentsCss}`)
   for (const tpl of Object.values(TPL)) {
-    must(readText(`resources/${tpl}.html`).includes('href="{{cssHref}}"'), `${tpl} 应通过 {{cssHref}} 引用样式表`)
+    const html = readText(`resources/${tpl}.html`)
+    must(html.includes('href="{{themeBaseCss}}"'), `${tpl} 应 link themeBaseCss`)
+    must(html.includes('href="{{themeComponentsCss}}"'), `${tpl} 应 link themeComponentsCss`)
+    must(!html.includes('href="{{cssHref}}"'), `${tpl} 不该再 link miao 的 common.css`)
+  }
+  /** 字体与元素底由公共数据注入，模板里只留占位 */
+  for (const tpl of Object.values(TPL)) {
+    const html = readText(`resources/${tpl}.html`)
+    must(html.includes("{{@themeFontFace}}"), `${tpl} 应注入 themeFontFace`)
+    must(html.includes("{{@themeArt}}"), `${tpl} 应注入 themeArt`)
   }
 })
 
-check("模板用到了 miao 的类名（.head-box / .cont / .copyright）", () => {
+check("模板用的是主题的卡片结构（head-card / body-card / foot-card）", () => {
   for (const tpl of Object.values(TPL)) {
     const html = readText(`resources/${tpl}.html`)
-    for (const cls of ["head-box", "cont", "copyright"]) {
-      must(new RegExp(`class="[^"]*\\b${cls}\\b`).test(html), `${tpl} 没用 miao 的 .${cls}`)
+    for (const cls of ["card head-card", "card body-card", "card foot-card", "header", "game-name", "copyright"]) {
+      must(new RegExp(`class="${cls}"`).test(html) || new RegExp(`class="[^"]*\\b${cls.split(" ").pop()}\\b`).test(html), `${tpl} 缺少主题类名 ${cls}`)
     }
+    must(html.includes("Together-Plugin"), `${tpl} 的 .game-name 应写插件名`)
   }
-  /** 卡片标题条只在有「卡内分节」的页面用；帮助页的分节标题是 .help-group（照 miao 的 index.css） */
-  must(/class="cont-title"/.test(readText(`resources/${TPL.coop}.html`)), "联机列表图应使用 .cont-title")
-})
-
-check("sys.scale 是 miao 的 style=transform:scale(x) 字符串（不是数字）", () => {
-  const common = commonData()
-  const attr = scaleAttr("coop")
-  must(typeof attr === "string", "scaleAttr 应返回字符串")
-  must(/^style=transform:scale\([\d.]+\)$/.test(attr), `scaleAttr 形状不对：${attr}`)
-  const num = Number(attr.match(/scale\(([\d.]+)\)/)[1])
-  must(num >= 0.5 && num <= 4, `缩放倍率应在 0.5–4，实际 ${num}`)
-  must(common.elem === "hydro", `默认元素应为 hydro，实际 ${common.elem}`)
+  must(!readText(`resources/${TPL.help}.html`).includes("help-desc"), "帮助页不该再有 .help-desc（0.5.0 起只留命令名）")
 })
 
 check("模板能编译并渲染出 HTML", () => {
@@ -286,19 +292,29 @@ check("每条命令都落在正确的帮助分组里（没被兜底规则吞掉�
   }
 })
 
-check("公共兜底样式（base.css）具备基本可读性", () => {
-  const css = readText("resources/common/base.css")
+check("主题样式表具备基本可读性（令牌齐全、没有模板占位符）", () => {
+  const base = readText("resources/common/theme/base.css")
+  const components = readText("resources/common/theme/components.css")
   const expect = [
-    ["金色", "#d3bc8e"],
-    ["警示红", "#e85656"],
-    ["版心", "600px"],
-    ["卡片圆角", "10px"],
-    ["页脚字号", "14px"],
-    ["斑马行奇", "rgba(50, 50, 50, 0.4)"],
-    ["斑马行偶", "rgba(0, 0, 0, 0.4)"],
+    ["深色底", "--bg: #101219"],
+    ["金色", "--gold: #ffd479"],
+    ["强调色", "--accent: #7cb7ff"],
+    ["主文字", "--text: #f4f6fb"],
+    ["描边", "--line: rgba(255, 255, 255, 0.16)"],
   ]
-  for (const [name, value] of expect) must(css.includes(value), `base.css 缺少${name}（${value}）`)
-  must(!/\{\{/.test(css), "base.css 不该有模板占位符（框架不会渲染 .css）")
+  for (const [name, value] of expect) must(base.includes(value), `theme/base.css 缺少${name}（${value}）`)
+  const comps = [
+    ["卡片", ".card {"],
+    ["页头", ".header {"],
+    ["页脚", ".copyright {"],
+    ["空态", ".empty-hint {"],
+  ]
+  for (const [name, value] of comps) must(components.includes(value), `theme/components.css 缺少${name}（${value}）`)
+  /**
+   * `base.css` 只在**注释**里提到 `{{fontBody}}` / `{{elemBg}}`（说明注入点），不参与渲染；
+   * `components.css` 里一个 `{{` 都不该有。
+   */
+  must(!/\{\{/.test(components), "theme/components.css 不该有模板占位符（框架不会渲染 .css）")
 })
 
 check("样式表能被模板正确引用（用 file:// 绝对地址，不用相对路径）", () => {
@@ -313,12 +329,15 @@ check("miao 资源路径指向 bot 的 miao-plugin（软依赖，缺了也只是
   must(common.miaoPath.includes("miao-plugin"), `miaoPath 应指向 miao-plugin，实际 ${common.miaoPath}`)
   must(typeof common.miaoReady === "boolean", "miaoReady 应是布尔值")
   must(typeof common.elemBg === "string", "elemBg 应是字符串（可能为空串）")
+  must(common.elem === "hydro", `默认元素应为 hydro，实际 ${common.elem}`)
+  must(typeof common.renderScale === "number" && common.renderScale >= 1 && common.renderScale <= 3, `renderScale 应在 1–3，实际 ${common.renderScale}`)
 })
 
 check("插件自身资源目录存在且被算进 pluginRes", () => {
   const common = commonData()
   must(common.pluginRes.includes("resources/"), "pluginRes 应指向 resources/")
-  must(fs.existsSync(path.join(pluginRoot, "resources", "common", "base.css")), "resources/common/base.css 不存在")
+  must(fs.existsSync(path.join(pluginRoot, "resources", "common", "theme", "base.css")), "resources/common/theme/base.css 不存在")
+  must(!fs.existsSync(path.join(pluginRoot, "resources", "common", "base.css")), "旧的兜底 base.css 应已删除（0.5.2 起只有 theme/ 一套）")
   must(!fs.existsSync(path.join(pluginRoot, "resources", "common", "style.css")), "手抄的 style.css 应已删除（§11.6.1）")
 })
 

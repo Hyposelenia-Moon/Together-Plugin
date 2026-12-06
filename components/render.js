@@ -7,12 +7,17 @@
  * 两条铁律（设计文档 D7 / §11.4）：
  *   1. 只有真拿到图片才回图，拿不到一律回退同源文本，绝不「静默无响应」
  *   2. 渲染失败**不重试**——重试会让群里出现两张图
+ *
+ * **样式只有一条路（0.5.2 起）**：全部模板 link `resources/common/theme/` 下的
+ * `base.css` + `components.css`（照抄 Meta-Plugin），不再 link miao 的 `common.css`。
+ * 页面骨架固定为 `.page.page--elem > .page-inner > .card head-card / body-card / foot-card`，
+ * 缩放走 `body{zoom:{{renderScale}}}`，详见 `docs/模块-出图与风格.md`。
  */
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { DEFAULT_ELEM, LIMITS, PLUGIN, botRoot, pluginRoot, TPL_SCALE, miaoResDir } from "./constants.js"
-import { fontUrls } from "./font.js"
+import { DEFAULT_ELEM, PLUGIN, botRoot, pluginRoot, miaoResDir } from "./constants.js"
+import { fontUrls, themeFontFaceCss } from "./font.js"
 import { log } from "./logger.js"
 import { pluginVersion, yunzaiName, yunzaiVersion } from "./version.js"
 
@@ -36,8 +41,16 @@ export const TPL = {
 export const tplFile = tpl => path.join(pluginRoot, "resources", `${tpl}.html`)
 export const hasTpl = tpl => fs.existsSync(tplFile(tpl))
 
-/** `"coop/board"` → `"coop"`（`TPL_SCALE` 的键） */
-export const tplKey = tpl => String(tpl).split("/")[0]
+/**
+ * 出图缩放（`zoom`），对齐 `#meta帮助`
+ *
+ * 主题版式（`resources/common/theme/base.css`）是 `width:fit-content; min-width:780px`，
+ * Meta 用 `body{zoom:1.5}` 把它放大到 1170px 出图；本插件照抄同一档。
+ *
+ * **只有这一种缩放**（0.5.2 起）：五个模板全走 `zoom`，不再有 miao 页那套
+ * `transform:scale()` + `TPL_SCALE` 分档。两者混用会叠加，见 `docs/模块-出图与风格.md`。
+ */
+export const RENDER_SCALE = 1.5
 
 const toUrl = file => {
   try {
@@ -54,51 +67,43 @@ const toUrl = file => {
  * `./resources/`（那是给 miao 老模板用的），所以这里**不能**用 `resPath` 这个名字。
  * 模板里引用本插件资源用 `pluginRes`，引用 miao 用 `miaoPath`。
  *
- * **UI 口径（§11.1 / §11.6）**：模板不再手抄 miao 的样式，而是 link miao 的
- * `common/common.css` 并沿用 miao 的 layout 结构（`.head-box` / `.cont` / `.cont-title`）。
- * miao 不在场时整份降级到本插件的 `base.css`，不半截。
+ * **UI 口径（0.5.2 起）**：全部模板 link `resources/common/theme/` 的
+ * `base.css` + `components.css`（照抄 Meta-Plugin），页面骨架固定为
+ * `.page.page--elem > .page-inner > .card head-card / body-card / foot-card`。
+ * miao 只贡献三样东西：字体文件、元素底图、立绘与头像，**不再 link 它的样式表**。
  */
 export const commonData = () => {
   const miaoDir = miaoResDir()
-  const miaoCss = path.join(miaoDir, "common", "common.css")
-  const miaoReady = Boolean(toUrl(miaoCss))
-  const baseCss = toUrl(path.join(pluginRoot, "resources", "common", "base.css"))
+  const miaoReady = Boolean(toUrl(path.join(miaoDir, "common", "common.css")))
+  /**
+   * 主题样式表：`resources/common/theme/` 下的 `base.css` + `components.css`，
+   * 照抄 Meta-Plugin 的同名两份（2026-12-06 用户定：所有 UI 以 `#meta帮助` 为准）。
+   */
+  const themeBaseCss = toUrl(path.join(pluginRoot, "resources", "common", "theme", "base.css"))
+  const themeComponentsCss = toUrl(path.join(pluginRoot, "resources", "common", "theme", "components.css"))
+  const elemBg = toUrl(path.join(miaoDir, "common", "bg", `bg-${DEFAULT_ELEM}.webp`))
 
   return {
     pluginRes: `${pathToFileURL(pluginRoot).href}/resources/`,
     miaoPath: `${pathToFileURL(miaoDir).href}/`,
     miaoReady,
-    /** 模板唯一要 link 的样式表：miao 在就用 miao 的，不在就用本插件兜底 */
-    cssHref: miaoReady ? toUrl(miaoCss) : baseCss,
-    /** 字体族前缀：miao 的 @font-face 已声明好，直接用；缺失时退回系统字体 */
-    fontFamily: miaoReady
-      ? 'Number, "汉仪文黑-65W", YS, PingFangSC-Medium, "PingFang SC", sans-serif'
-      : 'PingFangSC-Medium, "PingFang SC", "Microsoft YaHei", sans-serif',
-    fontDisplay: miaoReady
-      ? 'Number, "印品南征北战NZBZ体", NZBZ, "汉仪文黑-65W", YS, PingFangSC-Medium, "PingFang SC", sans-serif'
-      : 'PingFangSC-Medium, "PingFang SC", "Microsoft YaHei", sans-serif',
-    cardBg: toUrl(path.join(miaoDir, "common", "cont", "card-bg.png")),
-    logo: toUrl(path.join(miaoDir, "common", "cont", "logo.png")),
-    /** 整页元素底（§11.6.2）：联机与周报固定 hydro */
+    /** 两份主题样式表（所有模板都 link 它们） */
+    themeBaseCss,
+    themeComponentsCss,
+    /** @font-face 声明串（族名 YS / Number，字体文件引用 miao，不复制） */
+    themeFontFace: themeFontFaceCss(),
+    /** 元素底：`--page-art` 的取值；取不到时 `none`（回落主题的柔和渐变） */
+    themeArt: `--page-art: ${elemBg ? `url("${elemBg}")` : "none"};`,
+    /** `body{zoom}`（照 `#meta帮助` 的 1.5，见 `RENDER_SCALE`） */
+    renderScale: RENDER_SCALE,
+    /** 整页元素底（§11.6.2）：联机 / 周报 / 路线固定 hydro，贺卡按角色元素覆盖 */
     elem: DEFAULT_ELEM,
-    elemBg: toUrl(path.join(miaoDir, "common", "bg", `bg-${DEFAULT_ELEM}.webp`)),
+    elemBg,
     version: pluginVersion,
     yunzaiName,
     yunzaiVersion,
     ...fontUrls(),
   }
-}
-
-/**
- * 模板缩放：miao 的 `Cfg.scale()` 返回的是 `style=transform:scale(x)` 这一整段字符串
- *
- * 照抄它的形状很重要：模板里 `{{sys.scale}}` 直接落在标签属性位，
- * 传数字会展开成非法属性 `1.4`，缩放**静默失效**（§11.1 机制 1）。
- */
-export const scaleAttr = (tpl = "coop") => {
-  const pct = TPL_SCALE[tpl] ?? 1
-  const scale = Math.min(2, Math.max(0.5, LIMITS.renderScale)) * pct
-  return `style=transform:scale(${Number(scale.toFixed(2))})`
 }
 
 /**
@@ -119,18 +124,17 @@ const asImage = img => {
 }
 
 /**
- * 模板最终数据：业务数据 + 公共数据 + `sys.scale`
+ * 模板最终数据：业务数据 + 公共数据
  *
- * `sys` 整个覆盖框架默认的 `{scale:1}`，所以 `scale` 必须自己给全。
- * 其余 miao 数据（`_miao_path` / `_res_path` / `copyright` / `elemLayout`）由框架注入，
- * 我们只用自己那份 `commonData()`，两边互不依赖。
+ * 框架注入的 miao 数据（`_miao_path` / `_res_path` / `copyright` / `elemLayout`）我们不用，
+ * 模板要什么全由 `commonData()` 给全；`sys` 只剩框架可能用到的空壳（缩放走 `renderScale`）。
  *
- * 测试与真机走同一个函数，避免「测试里能渲染、真机上少个 sys」。
+ * 测试与真机走同一个函数，避免「测试里能渲染、真机上少个字段」。
  */
 export const templateData = (tpl, data = {}) => ({
   ...commonData(),
   ...data,
-  sys: { ...(data?.sys ?? {}), scale: scaleAttr(tplKey(tpl)) },
+  sys: { ...(data?.sys ?? {}) },
 })
 
 /**

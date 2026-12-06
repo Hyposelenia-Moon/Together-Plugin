@@ -53,35 +53,9 @@ export const LIMITS = {
   lockWaitMs: 10000,
   /** 周报内存计数落盘间隔（毫秒） */
   flushIntervalMs: 60000,
-  /**
-   * miao 版心缩放倍率（§11.1 机制 1）
-   *
-   * 照 miao `config/cfg.js` 的 `renderScale = 200`：miao 的 `Cfg.scale(pct)` 是
-   * `pct × renderScale/100`，所以这里的 2 就是「100% = 2 倍」的基准。
-   * 各模板再乘自己的 pct（见 `TPL_SCALE`），与 miao 各页的密度对齐。
-   */
-  renderScale: 2,
   /** 头像缓存上限（条）与单张超时（毫秒），§11.2 */
   avatarCacheMax: 500,
   avatarTimeoutMs: 5000,
-}
-
-/**
- * 各模板的缩放 pct（再乘 `LIMITS.renderScale`）
- *
- * 照 miao 各页传给 `Common.render(..., { scale })` 的值：
- * 帮助页 `apps/help/Help.js:66` 传 1.2、面板列表 `apps/profile/ProfileList.js:170` 传 1.6。
- * 我们的列表是文字行不是头像网格，取 1.4 介于两者之间。
- */
-export const TPL_SCALE = {
-  help: 1.2,
-  coop: 1.4,
-  /** 贺卡版心 750px、左立绘右信息，比列表图稀一点，取与 miao 面板页同档的 1.4 */
-  birthday: 1.4,
-  /** 周报版心 750px，内容比贺卡密（四格数字 + 榜 + 24 根柱 + 片段），取 1.4 */
-  report: 1.4,
-  /** 路线菜单版心 830px，五张入口卡 + 九行分类，密度接近帮助页，取 1.3 */
-  route: 1.3,
 }
 
 /**
