@@ -28,17 +28,19 @@ const moduleOf = cmd => cmd.module
  * 帮助页数据
  *
  * 只有一页：命令清单是全量（只列 ready 的），所以不需要按模块分页。
+ *
+ * 每格**只放命令名**：0.5.0 起不再输出描述与权限，
+ * 一是命令多了以后三行一格太占版面，二是描述本来就该写在文档里。
+ *
+ * `help: false` 的命令（如 `#路线 <词条>`）不进帮助页：它们是发出去给二级内容的入口，
+ * 占着总表只会把真正要人记的命令挤下去。
  */
 export function helpData() {
   /** 每行几列：照 miao 帮助页的三列（`resources/help/index.css` 的 `.help-table .td`） */
   const colCount = 3
 
   const helpGroups = GROUPS.map(g => {
-    const list = COMMANDS.filter(c => c.ready && moduleOf(c) === g.module).map(c => ({
-      title: c.cmd,
-      desc: c.desc,
-      who: c.who,
-    }))
+    const list = COMMANDS.filter(c => c.ready && c.help !== false && moduleOf(c) === g.module).map(c => ({ title: c.cmd }))
     /**
      * 摊平成「行 → 列」交给模板
      *
@@ -56,18 +58,10 @@ export function helpData() {
     return { group: g.title, list, rows }
   }).filter(g => g.list.length)
 
-  const pending = COMMANDS.filter(c => !c.ready).length
-
   return {
     title: PLUGIN_TITLE,
     colCount,
     helpGroups,
-    note: [
-      pending ? `还有 ${pending} 条命令在后续版本开放。` : "",
-      "所有命令都以 # 开头；不带参数的列表命令会出图，其余回文本。",
-    ]
-      .filter(Boolean)
-      .join(""),
   }
 }
 
@@ -77,8 +71,7 @@ export function helpText() {
   const lines = [data.title]
   for (const g of data.helpGroups) {
     lines.push("", `【${g.group}】`)
-    for (const item of g.list) lines.push(`· ${item.title}${item.desc ? ` — ${item.desc}` : ""}`)
+    for (const item of g.list) lines.push(`· ${item.title}`)
   }
-  if (data.note) lines.push("", data.note)
   return lines.join("\n")
 }

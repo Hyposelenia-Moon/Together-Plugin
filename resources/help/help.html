@@ -79,22 +79,6 @@
       overflow-wrap: anywhere;
       word-break: break-word;
     }
-    .help-desc {
-      display: block;
-      font-size: 17px;
-      line-height: 1.4;
-      color: #eee;
-      margin-bottom: 2px;
-    }
-    .help-who {
-      display: block;
-      font-size: 15px;
-      line-height: 1.4;
-      color: #aaa;
-    }
-    .notice {
-      padding: 12px 5px 5px;
-    }
   </style>
 </head>
 <body class="elem-{{elem}} default-mode" {{sys.scale}}>
@@ -116,8 +100,6 @@
           {{if item}}
           <div class="td">
             <strong class="help-title">{{item.title}}</strong>
-            {{if item.desc}}<span class="help-desc">{{item.desc}}</span>{{/if}}
-            {{if item.who}}<span class="help-who">{{item.who}}</span>{{/if}}
           </div>
           {{else}}
           <div class="td"></div>
@@ -130,7 +112,6 @@
     </div>
     {{/each}}
 
-    {{if note}}<div class="notice">{{note}}</div>{{/if}}
     <div class="copyright">Created By {{yunzaiName}} <span class="version">{{yunzaiVersion}}</span> &amp; Together-Plugin <span class="version">{{version}}</span></div>
   </div>
 </body>
