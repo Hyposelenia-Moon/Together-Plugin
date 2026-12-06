@@ -20,10 +20,18 @@ const { check, finish } = createChecker("导入冒烟")
 const mod = await import(pathToFileURL(path.join(pluginRoot, "index.js")).href)
 const apps = mod.apps ?? {}
 
-check("index.js 导出 apps，且六个入口都在", () => {
+check("index.js 导出 apps，且七个入口都在", () => {
   const names = Object.keys(apps).sort()
   must(names.length > 0, "apps 是空的")
-  const expected = ["TogetherAdmin", "TogetherBirthday", "TogetherCoop", "TogetherHelp", "TogetherReport", "TogetherUpdate"]
+  const expected = [
+    "TogetherAdmin",
+    "TogetherBirthday",
+    "TogetherCoop",
+    "TogetherHelp",
+    "TogetherReport",
+    "TogetherRoute",
+    "TogetherUpdate",
+  ]
   const missing = expected.filter(n => !names.includes(n))
   must(missing.length === 0, `apps 里缺：${missing.join("、")}（实际：${names.join("、")}）`)
 })
@@ -53,7 +61,7 @@ check("每条 rule 的 reg 是正则、fnc 是类上真实存在的方法", () =
   }
 })
 
-check("六个 app 的 rule 合起来正好覆盖命令清单里的全部命令（不漏不重）", () => {
+check("七个 app 的 rule 合起来正好覆盖命令清单里的全部命令（不漏不重）", () => {
   const seen = []
   for (const AppClass of Object.values(apps)) {
     for (const rule of new AppClass().rule) {
@@ -72,7 +80,15 @@ check("命令清单里的 app 归属与真实挂载位置一致", () => {
   const where = {}
   for (const [name, AppClass] of Object.entries(apps)) for (const rule of new AppClass().rule) where[String(rule.reg)] = name
   const wrong = []
-  const expected = { coop: "TogetherCoop", birthday: "TogetherBirthday", report: "TogetherReport", help: "TogetherHelp", admin: "TogetherAdmin", update: "TogetherUpdate" }
+  const expected = {
+    coop: "TogetherCoop",
+    route: "TogetherRoute",
+    birthday: "TogetherBirthday",
+    report: "TogetherReport",
+    help: "TogetherHelp",
+    admin: "TogetherAdmin",
+    update: "TogetherUpdate",
+  }
   for (const c of COMMANDS) {
     const actual = where[String(c.reg)]
     if (actual !== expected[c.app]) wrong.push(`${c.key} 挂在 ${actual}，清单说是 ${c.app}→${expected[c.app]}`)
@@ -98,8 +114,15 @@ check("每条 ready 命令的正则都能匹配自己的示例串", () => {
     coopBoard: "#组队 周本",
     coopJoin: "#上车",
     coopLeave: "#下车 1",
+    routeQuery: "#路线 丘丘人",
+    routeLimits: "#上限与刷新",
+    routeMining: "#锄地挖矿指令",
+    routeGather: "#单人采集指令",
+    routeStarter: "#萌新锄地指南",
+    routeTips: "#锄地技巧收录整合",
     helpSelf: "#联机帮助",
     coopSwitch: "#组队开关",
+    routeSwitch: "#路线开关",
     birthdaySwitch: "#生日开关",
     birthdayList: "#生日 12-04",
     founding: "#建群日 2024-01-01",
@@ -130,12 +153,36 @@ check("#周报 与 #周报开关 各走各的（前者必须整串匹配）", ()
   must(REG.reportSwitch.test("#周报开关"), "#周报开关 应匹配")
 })
 
-check("三个模块都在 MODULES 里，且每个模块的开关命令都 ready", () => {
-  must(same(MODULES, ["coop", "birthday", "report"]), `MODULES 应为 coop/birthday/report，实际 ${MODULES.join("、")}`)
-  for (const key of ["coopSwitch", "birthdaySwitch", "reportSwitch"]) {
+check("#路线 与 #路线开关 各走各的（前者必须整串匹配）", () => {
+  must(REG.routeQuery.test("#路线"), "#路线 应匹配不带参数的形式")
+  must(REG.routeQuery.test("#路线 丘丘人"), "#路线 应匹配带词条的形式")
+  must(REG.routeSwitch.test("#路线开关"), "#路线开关 应匹配")
+  /** 两个 app 同为 4000，`#路线` 只要多匹配一点就会把开关命令吃掉 */
+  must(!REG.routeQuery.test("#路线开关"), "#路线 不该匹配 #路线开关")
+})
+
+check("路线模块的命令互不吃（`#路线` 不会接走五条总览命令）", () => {
+  for (const msg of ["#上限与刷新", "#锄地挖矿指令", "#单人采集指令", "#萌新锄地指南", "#锄地技巧收录整合"]) {
+    must(!REG.routeQuery.test(msg), `#路线 的正则不该匹配「${msg}」`)
+  }
+})
+
+check("四个模块都在 MODULES 里，且每个模块的开关命令都 ready", () => {
+  must(
+    same(MODULES, ["coop", "route", "birthday", "report"]),
+    `MODULES 应为 coop/route/birthday/report，实际 ${MODULES.join("、")}`,
+  )
+  for (const key of ["coopSwitch", "routeSwitch", "birthdaySwitch", "reportSwitch"]) {
     const c = COMMANDS.find(x => x.key === key)
     must(c?.ready, `${key} 应标记为 ready`)
   }
+})
+
+check("每条命令都写了 module，且是 MODULES 或 meta 之一", () => {
+  /** `meta` 不在 MODULES 里：帮助与更新是「命令之外」的命令，没有群级开关 */
+  const allowed = [...MODULES, "meta"]
+  const bad = COMMANDS.filter(c => !allowed.includes(c.module)).map(c => `${c.key}→${c.module}`)
+  must(bad.length === 0, `这些命令的 module 字段不对：${bad.join("、")}`)
 })
 
 check("更新别名三种写法都认，且不越界吃别的命令", () => {

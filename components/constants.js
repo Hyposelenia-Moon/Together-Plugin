@@ -8,8 +8,8 @@ import fs from "node:fs"
 import path from "node:path"
 
 export const PLUGIN = "Together-Plugin"
-export const PLUGIN_TITLE = "联机 · 生日 · 周报"
-export const PLUGIN_DSC = "联机组队、生日与周年、群周报"
+export const PLUGIN_TITLE = "联机 · 路线 · 生日 · 周报"
+export const PLUGIN_DSC = "联机组队、路线查询、生日与周年、群周报"
 /** 三条模块命令统一优先级：比 miao 低，不抢它的命令 */
 export const PRIORITY = 4000
 
@@ -95,6 +95,9 @@ export const DEFAULT_ELEM = "hydro"
  *
  * - `reg` 是正则的**唯一来源**，app 的 rule 直接引用 `REG[key]`
  * - `app` 决定这条命令挂在哪个 app 文件上，测试据此核对「声明的都挂上了」
+ * - `module` 决定帮助图把它归到哪一组，以及模块开关管不管它
+ *   （**显式写出来**：早先是按 key 前缀猜的，路线命令前缀猜不出来，
+ *   而猜错的后果是命令被静默算进「群周报」那一组）
  * - `ready` 标记本版本是否已实现：帮助图只列 `ready` 的，避免宣传还没做的命令
  * - **顺序即 app 内 rule 的顺序**：`#组队结束` / `#组队解散` 必须排在 `#组队` 之前，
  *   否则 `#组队` 的正则会先把它们吃掉（框架按 rule 数组顺序匹配）
@@ -102,6 +105,7 @@ export const DEFAULT_ELEM = "hydro"
 export const COMMANDS = [
   {
     key: "coopFinish",
+    module: "coop",
     cmd: "#组队结束 <编号>",
     app: "coop",
     who: "发起人 / 管理",
@@ -112,6 +116,7 @@ export const COMMANDS = [
   },
   {
     key: "coopDissolve",
+    module: "coop",
     cmd: "#组队解散 <编号>",
     app: "coop",
     who: "发起人 / 管理",
@@ -122,6 +127,7 @@ export const COMMANDS = [
   },
   {
     key: "coopBoard",
+    module: "coop",
     cmd: "#组队 [目标] [时间]",
     app: "coop",
     who: "所有人",
@@ -132,6 +138,7 @@ export const COMMANDS = [
   },
   {
     key: "coopJoin",
+    module: "coop",
     cmd: "#上车 [编号]",
     app: "coop",
     who: "所有人",
@@ -142,6 +149,7 @@ export const COMMANDS = [
   },
   {
     key: "coopLeave",
+    module: "coop",
     cmd: "#下车 [编号]",
     app: "coop",
     who: "所有人",
@@ -151,7 +159,85 @@ export const COMMANDS = [
     desc: "退出队伍；不编号时退自己所在的唯一一队",
   },
   {
+    key: "routeQuery",
+    module: "route",
+    cmd: "#路线 <词条>",
+    app: "route",
+    who: "所有人",
+    out: "图 / 文本",
+    ready: true,
+    reg: /^#路线(?:\s+(.+))?$/,
+    desc: "按词条查路线图；不带参数给查询引导",
+  },
+  {
+    key: "routeLimits",
+    module: "route",
+    cmd: "#上限与刷新",
+    app: "route",
+    who: "所有人",
+    out: "图 / 文本",
+    ready: true,
+    reg: /^#上限与刷新$/,
+    desc: "每日获取上限、背包上限与材料刷新时间",
+  },
+  {
+    key: "routeMining",
+    module: "route",
+    cmd: "#锄地挖矿指令",
+    app: "route",
+    who: "所有人",
+    out: "图 / 文本",
+    ready: true,
+    reg: /^#锄地挖矿指令$/,
+    desc: "怪物、肉类、矿物的全部可查词条",
+  },
+  {
+    key: "routeGather",
+    module: "route",
+    cmd: "#单人采集指令",
+    app: "route",
+    who: "所有人",
+    out: "图 / 文本",
+    ready: true,
+    reg: /^#单人采集指令$/,
+    desc: "按刷新周期排列的单人采集物",
+  },
+  {
+    key: "routeStarter",
+    module: "route",
+    cmd: "#萌新锄地指南",
+    app: "route",
+    who: "所有人",
+    out: "图 / 文本",
+    ready: true,
+    reg: /^#萌新锄地指南$/,
+    desc: "路线名（-6 / +6V2 / 6+2 / 小怪a / 禁传 / 富矿 / 速矿）的含义",
+  },
+  {
+    key: "routeTips",
+    module: "route",
+    cmd: "#锄地技巧收录整合",
+    app: "route",
+    who: "所有人",
+    out: "文本",
+    ready: true,
+    reg: /^#锄地技巧收录整合$/,
+    desc: "锄地技巧与冷知识合集的文档链接",
+  },
+  {
+    key: "routeSwitch",
+    module: "route",
+    cmd: "#路线开关",
+    app: "admin",
+    who: "master",
+    out: "文本",
+    ready: true,
+    reg: /^#路线开关$/,
+    desc: "切换本群路线查询开关",
+  },
+  {
     key: "helpSelf",
+    module: "meta",
     cmd: "#联机帮助",
     app: "help",
     who: "所有人",
@@ -162,6 +248,7 @@ export const COMMANDS = [
   },
   {
     key: "coopSwitch",
+    module: "coop",
     cmd: "#组队开关",
     app: "admin",
     who: "master",
@@ -172,6 +259,7 @@ export const COMMANDS = [
   },
   {
     key: "birthdaySwitch",
+    module: "birthday",
     cmd: "#生日开关",
     app: "admin",
     who: "master",
@@ -182,6 +270,7 @@ export const COMMANDS = [
   },
   {
     key: "birthdayList",
+    module: "birthday",
     cmd: "#生日 [日期 | 删除]",
     app: "birthday",
     who: "所有人",
@@ -192,6 +281,7 @@ export const COMMANDS = [
   },
   {
     key: "founding",
+    module: "birthday",
     cmd: "#建群日 <YYYY-MM-DD>",
     app: "birthday",
     who: "master",
@@ -202,6 +292,7 @@ export const COMMANDS = [
   },
   {
     key: "reportShow",
+    module: "report",
     cmd: "#周报",
     app: "report",
     who: "所有人",
@@ -212,6 +303,7 @@ export const COMMANDS = [
   },
   {
     key: "reportSwitch",
+    module: "report",
     cmd: "#周报开关",
     app: "admin",
     who: "master",
@@ -222,6 +314,7 @@ export const COMMANDS = [
   },
   {
     key: "updateSelf",
+    module: "meta",
     cmd: "#更新联机",
     app: "update",
     who: "master",
@@ -244,10 +337,10 @@ export const REG = Object.fromEntries(COMMANDS.map(c => [c.key, c.reg]))
 /** 本版本已经能用的命令（帮助图与测试都以此为准） */
 export const READY_COMMANDS = COMMANDS.filter(c => c.ready)
 
-/** 三个模块的固定键，state.json 与开关命令共用 */
-export const MODULES = ["coop", "birthday", "report"]
+/** 各模块的固定键，state.json 与开关命令共用（顺序即开关命令回执里的列举顺序） */
+export const MODULES = ["coop", "route", "birthday", "report"]
 
-export const MODULE_TITLES = { coop: "联机", birthday: "生日", report: "周报" }
+export const MODULE_TITLES = { coop: "联机", route: "路线", birthday: "生日", report: "周报" }
 
 /**
  * miao 资源根目录（绝对路径）

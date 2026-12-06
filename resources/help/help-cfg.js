@@ -6,9 +6,10 @@
  */
 import { COMMANDS, PLUGIN_TITLE } from "../../components/constants.js"
 
-/** 帮助图分四组：三个业务模块 + 帮助与运维 */
+/** 帮助图分五组：四个业务模块 + 帮助与运维 */
 const GROUPS = [
   { module: "coop", title: "联机" },
+  { module: "route", title: "路线查询" },
   { module: "birthday", title: "生日与周年" },
   { module: "report", title: "群周报" },
   { module: "meta", title: "帮助与运维" },
@@ -17,16 +18,11 @@ const GROUPS = [
 /**
  * 命令归到哪个模块
  *
- * `app` 说的是「挂在哪个文件上」（帮助与开关是跨模块的 app），
- * 分组要看命令本身属于哪个模块，所以按 key 前缀判。
+ * 直接读 `COMMANDS` 里的 `module` 字段：早先按 key 前缀猜，路线命令（`route*`）
+ * 猜不出来，会被最后那行兜底算进「群周报」，截图上看是分组错位。
+ * 显式字段还顺带让 `test/render-template.test.mjs` 能逐条钉住归属。
  */
-const moduleOf = cmd => {
-  if (cmd.key.startsWith("coop")) return "coop"
-  if (cmd.key.startsWith("birthday") || cmd.key === "founding") return "birthday"
-  /** 帮助与更新都是「命令之外」的命令，合成一组放最后 */
-  if (cmd.key === "helpSelf" || cmd.key.startsWith("update")) return "meta"
-  return "report"
-}
+const moduleOf = cmd => cmd.module
 
 /**
  * 帮助页数据

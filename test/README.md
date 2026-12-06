@@ -37,7 +37,7 @@ npm install --no-save --no-audit --no-fund "yaml@^2.9.1" "art-template@^4.13.2"
 
 云端没有 bot 根、也没有本机那两条 Junction，不装就会在 import 阶段 `ERR_MODULE_NOT_FOUND`，表现为「7 个套件秒失败、日志里只有 exit code 1」。`--no-save` 保证装完 `git status` 仍干净、也不生成 `package-lock.json`。
 
-## 当前套件（0.4.1）
+## 当前套件（0.5.0）
 
 | 套件 | 验什么 |
 | --- | --- |
@@ -45,7 +45,8 @@ npm install --no-save --no-audit --no-fund "yaml@^2.9.1" "art-template@^4.13.2"
 | `guoba-schema.test.mjs` | 锅巴面板：schema 字段与 `CONFIG_FIELDS` 一一对应、分组头在最前、数值 min/max 与 `FIELD_RANGES` 一致；`getConfigData` / `setConfigData` 的读写与**保存失败时一个字节都不写** |
 | `render-template.test.mjs` | 模板：`TPL` 里的模板都存在、能编译能渲染、没有 4.x 不认的 `{{* *}}` 注释、帮助图里只出现已实现命令、列表图能出队伍与成员、空群给引导语、贺卡三套分支、`base.css` 兜底样式存在且 `style.css` 已删除 |
 | `ui-baseline.test.mjs` | UI 基线：从 miao 的 `common.css` 读出版心 600px、`.head-box .title` 36px、`.cont` 圆角与 `card-bg.png`、金 `#d3bc8e`、`.copyright` 14px、三族字体、hydro 底图，与本插件模板比对；miao 改版这里先红 |
-| `smoke-imports.test.mjs` | 入口：`index.js` 导出的六个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、更新别名排在 Atlas 兜底之前、`#周报` 数据不足时回人话而不是 `return false`、出图成功 `return true` / 回退文本 `return false`、task 的 `fnc` 是函数 |
+| `smoke-imports.test.mjs` | 入口：`index.js` 导出的七个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、`#路线` 与 `#路线开关` 各走各的、更新别名排在 Atlas 兜底之前、`#周报` 数据不足时回人话而不是 `return false`、出图成功 `return true` / 回退文本 `return false`、task 的 `fnc` 是函数 |
+| `route-query.test.mjs` | 路线：词条表 id/title 唯一、分类与刷新周期都在枚举里、别名不跨词条撞车、图片路径等于 `img/<分类>/<id>.jpg`；`normalize` 全角转半角；五级降级（标题精确 / 别名精确 / 唯一包含 / 多命中给候选 / 没找到）、不做模糊纠错、空泛词当没写词条；五个总览的文本回退；图缺时 `showBoard` 仍 `return true`、私聊抛 `ValidationError`；图都到位时逐张核对大小（没图就跳过） |
 | `update-alias.test.mjs` | 更新别名：`#更新联机` 的正则边界（不越界吃 `#更新联机 强制`）、转发串是插件目录名、优先级 3000 排在 Atlas 兜底（10000）之前、影子事件只换 `msg` 不污染原事件、目录不是 git 仓库时抛人话而不是静默 |
 | `coop-time.test.mjs` | 时间解析：三种写法、跨天跨月跨年、`02-29` 平年顺延、超 `scheduleMaxDays` 拒绝、非法输入一律报错不猜、目标里的数字与冒号不误切 |
 | `coop-state.test.mjs` | 状态机：建队与上限、一人一队、满员、上下车、队长顺延、自动解散、收车 / 解散 / 到期、提前提醒不重发、重启自愈的 30 分钟窗口 |

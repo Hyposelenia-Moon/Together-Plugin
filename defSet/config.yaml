@@ -24,6 +24,10 @@ coop:
   # 出图是否显示 UID
   showUid: ${coop_showUid}
 
+route:
+  # 路线查询总开关
+  enabled: ${route_enabled}
+
 birthday:
   # 生日模块总开关
   enabled: ${birthday_enabled}

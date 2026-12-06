@@ -50,10 +50,13 @@ check("每个字段都有 label 与 component", () => {
   }
 })
 
-check("三个模块各有一个 SOFT_GROUP_BEGIN 分组头", () => {
+check("四个模块各有一个 SOFT_GROUP_BEGIN 分组头", () => {
   const heads = schemas.filter(s => s.component === "SOFT_GROUP_BEGIN").map(s => s.label)
-  must(heads.length === 3, `应有 3 个分组头，实际 ${heads.length}：${heads.join("、")}`)
-  must(same(heads, ["联机", "生日与周年", "群周报"]), `分组头应为 联机 / 生日与周年 / 群周报，实际 ${heads.join("、")}`)
+  must(heads.length === 4, `应有 4 个分组头，实际 ${heads.length}：${heads.join("、")}`)
+  must(
+    same(heads, ["联机", "路线查询", "生日与周年", "群周报"]),
+    `分组头应为 联机 / 路线查询 / 生日与周年 / 群周报，实际 ${heads.join("、")}`,
+  )
 })
 
 check("分组头是整份 schema 的第一项（否则锅巴会把分组挤到警告下面）", () => {

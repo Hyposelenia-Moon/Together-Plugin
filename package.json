@@ -1,7 +1,7 @@
 {
   "name": "together-plugin",
-  "version": "0.4.1",
-  "description": "联机 · 生日 · 周报",
+  "version": "0.5.0",
+  "description": "联机 · 路线 · 生日 · 周报",
   "type": "module",
   "main": "index.js",
   "private": true,

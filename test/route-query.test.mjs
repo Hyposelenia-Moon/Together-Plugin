@@ -1,0 +1,253 @@
+/**
+ * 路线模块：词条表、匹配规则、文案与发图降级
+ *
+ * 路线图是静态图片，没有 HTML 渲染这一步，所以这里不碰 puppeteer / miao：
+ *   - `catalog`：词条表自洽（id 唯一、别名不撞车、分类与刷新周期都在枚举里）
+ *   - `query`：五级降级各自走哪条分支
+ *   - `text`：用户看到的那几句话
+ *   - `index`：图在不在都回一条消息，私聊拒绝，且不 return false
+ *
+ * 图片还没补（`resources/route/img/` 尚不存在）时，`index` 那几条走的就是
+ * 文本分支 —— 这正好是当前真机的行为，不是桩。
+ */
+import "./env.mjs"
+import fs from "node:fs"
+import path from "node:path"
+import { BOARDS, CATEGORIES, ENTRIES, entriesByRefresh, entriesOf, REFRESH } from "../modules/route/catalog.js"
+import { NEED_GROUP_TEXT } from "../modules/route/constants.js"
+import { buildIndex, categoryTitleOf, normalize, search } from "../modules/route/query.js"
+import { createChecker, installFrameworkStubs, must, pluginRoot, same } from "./_helper.mjs"
+
+const { check, finish } = createChecker("路线查询")
+
+/**
+ * `modules/route/index.js` 会 import `components/base.js`，那个文件在模块求值时就抓
+ * `globalThis.plugin`，所以桩必须先装、再动态 import。
+ */
+installFrameworkStubs()
+const route = await import("../modules/route/index.js")
+const text = await import("../modules/route/text.js")
+
+/** 假 ctx：只记 `reply` 收到的东西 */
+const makeCtx = ({ groupId = "100000001" } = {}) => {
+  const sent = []
+  return { groupId, sent, reply: msg => (sent.push(msg), { message_id: sent.length }) }
+}
+
+/* ── 词条表 ─────────────────────────────────────────── */
+
+check("词条表：id 与 title 都唯一，分类都在枚举里", () => {
+  must(ENTRIES.length > 100, `词条太少（${ENTRIES.length} 条），多半是建表时漏了一段`)
+  const ids = ENTRIES.map(e => e.id)
+  must(new Set(ids).size === ids.length, "有重复的 id")
+  const titles = ENTRIES.map(e => e.title)
+  must(new Set(titles).size === titles.length, "有重复的 title（查询会分不清）")
+  const known = new Set(CATEGORIES.map(c => c.id))
+  const bad = ENTRIES.filter(e => !known.has(e.category)).map(e => `${e.id}→${e.category}`)
+  must(bad.length === 0, `分类不在枚举里：${bad.join("、")}`)
+})
+
+check("词条表：刷新周期都在枚举里，采集类每条都有周期", () => {
+  const known = new Set(REFRESH.map(r => r.id))
+  const bad = ENTRIES.filter(e => e.refresh && !known.has(e.refresh)).map(e => `${e.id}→${e.refresh}`)
+  must(bad.length === 0, `刷新周期不在枚举里：${bad.join("、")}`)
+  const missing = entriesOf("gather").filter(e => !e.refresh).map(e => e.id)
+  must(missing.length === 0, `采集类缺刷新周期：${missing.join("、")}`)
+})
+
+check("词条表：别名不跨词条撞车（撞了会让查询命中错图）", () => {
+  const seen = new Map()
+  const clashes = []
+  for (const entry of ENTRIES) {
+    for (const alias of entry.aliases ?? []) {
+      const key = normalize(alias)
+      const prev = seen.get(key)
+      if (prev && prev !== entry.id) clashes.push(`${alias} → ${prev} / ${entry.id}`)
+      seen.set(key, entry.id)
+    }
+    const title = normalize(entry.title)
+    const prev = seen.get(title)
+    if (prev && prev !== entry.id) clashes.push(`${entry.title} → ${prev} / ${entry.id}`)
+    seen.set(title, entry.id)
+  }
+  must(clashes.length === 0, `别名撞车：${clashes.join("、")}`)
+})
+
+check("词条表：图片路径是 img/<分类>/<id>.jpg（约定即文件名）", () => {
+  const bad = ENTRIES.filter(e => !same(e.images, [`img/${e.category}/${e.id}.jpg`])).map(e => e.id)
+  must(bad.length === 0, `这些词条的图片路径不符合约定：${bad.join("、")}`)
+})
+
+check("分类取词条：每类都能取到，且加起来等于总表", () => {
+  let sum = 0
+  for (const category of CATEGORIES) {
+    const list = entriesOf(category.id)
+    must(list.length > 0, `分类「${category.title}」一条词条都没有`)
+    sum += list.length
+  }
+  must(sum === ENTRIES.length, `分类合计 ${sum} 与总表 ${ENTRIES.length} 对不上`)
+  must(entriesByRefresh("daily0").length > 0, "每日 0 点刷新的采集物一条都没有")
+})
+
+/* ── 查询 ───────────────────────────────────────────── */
+
+check("归一化：全角转半角、去空白、英文小写", () => {
+  same(normalize("  ＱＱ人 "), "qq人")
+  same(normalize("鱼肉 三连"), "鱼肉三连")
+  same(normalize("＋6V2"), "+6v2")
+  same(normalize(""), "")
+})
+
+check("精确命中 title 与 alias 都算 exact", () => {
+  const byTitle = search("丘丘人")
+  must(byTitle.status === "exact" && byTitle.entry.title === "丘丘人", `按 title 应精确命中，实际 ${byTitle.status}`)
+  const byAlias = search("qq人")
+  must(byAlias.status === "exact" && byAlias.entry.title === "丘丘人", `按别名应精确命中，实际 ${byAlias.status}`)
+  const numeric = search("-6")
+  must(numeric.status === "exact" && numeric.entry.id === "mora-6", `「-6」应命中摩拉路线，实际 ${numeric.status}`)
+})
+
+check("包含匹配：唯一命中算 contains，多处命中算 ambiguous", () => {
+  const unique = search("霓裳")
+  must(unique.status === "contains" || unique.status === "exact", `「霓裳」应能查到，实际 ${unique.status}`)
+  const many = search("花")
+  must(many.status === "ambiguous", `「花」应命中多条，实际 ${many.status}`)
+  must(many.matches.length <= 8, "候选最多列 8 条")
+  must(many.total >= many.matches.length, "total 不该小于列出来的条数")
+})
+
+check("没命中与空查询分得开", () => {
+  const none = search("这条路线不存在")
+  must(none.status === "none", `不存在的词条应回 none，实际 ${none.status}`)
+  must(!none.reason, "普通未命中不该带 empty 标记")
+  const empty = search("   ")
+  must(empty.status === "none" && empty.reason === "empty", "空查询应标记 reason: empty")
+})
+
+check("不做模糊纠错（错字就回没找到，不猜）", () => {
+  /** 词条名都很短，编辑距离一放宽就会把「蘑菇」纠到「蕈猪」上去 */
+  const typo = search("丘丘任")
+  must(typo.status === "none", `错字不该被猜成别的词条，实际 ${typo.status}→${typo.entry?.title}`)
+})
+
+check("索引可注入（测试用自己的词条表，不依赖真实数量）", () => {
+  const index = buildIndex([
+    { id: "a", title: "甲", category: "monster", aliases: ["小甲"] },
+    { id: "b", title: "乙", category: "monster", aliases: ["小甲"] },
+  ])
+  const hit = search("小甲", { index })
+  must(hit.status === "exact" && hit.entry.id === "a", "别名撞车时应先登记的优先")
+  same(categoryTitleOf("monster"), "普通怪物")
+})
+
+/* ── 文案 ───────────────────────────────────────────── */
+
+check("词条回执带分类、标题与别名", () => {
+  const entry = ENTRIES.find(e => e.id === "mora-6")
+  const body = text.entryText(entry)
+  must(body.includes("摩拉路线"), `应带分类名，实际：${body}`)
+  must(body.includes("-6"), `应带标题，实际：${body}`)
+  must(body.includes("减6"), `应带别名，实际：${body}`)
+})
+
+check("图缺了要说出来，而不是假装有图", () => {
+  const entry = ENTRIES.find(e => e.id === "mora-6")
+  const body = text.entryFallbackText(entry)
+  must(body.includes(text.entryText(entry)), "回退文本应包含正文")
+  must(/暂缺/.test(body), `回退文本应说明图暂缺，实际：${body}`)
+})
+
+check("候选列表、未命中、空查询各有各的说法", () => {
+  const many = text.ambiguousText({ query: "花", total: 10, matches: [{ title: "霓裳花", category: "gather" }] })
+  must(many.includes("10"), `应说明命中了多少条，实际：${many}`)
+  must(many.includes("还有 9 个没列出来"), `应说明没列全，实际：${many}`)
+  must(text.notFoundText("不存在的词条").includes("不存在的词条"), "未命中应回显查询词")
+  must(text.emptyQueryText().includes("#路线"), "空查询应给出用法示例")
+})
+
+check("总览文本版都有内容，且带上了查询入口", () => {
+  for (const [name, fn] of Object.entries({
+    limits: text.limitsText,
+    mining: text.miningText,
+    gather: text.gatherText,
+    starter: text.starterText,
+    tips: text.tipsText,
+  })) {
+    const body = fn()
+    must(typeof body === "string" && body.length > 20, `${name} 的文本太短`)
+  }
+  must(text.miningText().includes("#路线"), "总览里应提示用 #路线 查具体词条")
+  must(text.tipsText().includes("https://"), "技巧整合应带文档链接")
+})
+
+/* ── 发图与降级 ─────────────────────────────────────── */
+
+await check("图不存在时回同源文本，不 return false", async () => {
+  const ctx = makeCtx()
+  const out = await route.showBoard(ctx, "limits")
+  must(out === true, "回文本也算处理了，应 return true")
+  must(ctx.sent.length === 1, `应回一条消息，实际 ${ctx.sent.length} 条`)
+  must(String(ctx.sent[0]).includes("上限"), `回退文本应是对应的总览，实际：${String(ctx.sent[0]).slice(0, 40)}`)
+})
+
+await check("#路线 <词条> 查到词条时回文本（图还没补）", async () => {
+  const ctx = makeCtx()
+  const out = await route.query(ctx, "丘丘人")
+  must(out === true, "查到词条应 return true")
+  must(ctx.sent.length === 1, `应回一条消息，实际 ${ctx.sent.length} 条`)
+  must(String(ctx.sent[0]).includes("丘丘人"), `应回显词条名，实际：${String(ctx.sent[0]).slice(0, 40)}`)
+})
+
+await check("#路线 不带词条给引导，词条不存在回没找到", async () => {
+  const guide = makeCtx()
+  await route.guide(guide)
+  must(guide.sent.length === 1, "引导应只回一条")
+  must(String(guide.sent[0]).includes("#路线"), "引导里应有用法示例")
+
+  const none = makeCtx()
+  await route.query(none, "不存在的词条")
+  must(none.sent.length === 1, "未命中应只回一条")
+  must(String(none.sent[0]).includes("没找到"), `应回没找到，实际：${String(none.sent[0]).slice(0, 40)}`)
+})
+
+await check("「列表 / 全部」这类空泛词当没写词条处理", async () => {
+  const ctx = makeCtx()
+  await route.query(ctx, "列表")
+  must(ctx.sent.length === 1, "应只回一条")
+  must(String(ctx.sent[0]).includes("#路线"), "应回引导语而不是「没找到」")
+})
+
+await check("私聊里拒绝，并说明要在群里用", async () => {
+  const ctx = makeCtx({ groupId: "" })
+  let err
+  try {
+    await route.showBoard(ctx, "limits")
+  } catch (e) {
+    err = e
+  }
+  must(err, "私聊应抛 ValidationError")
+  same(err.message, NEED_GROUP_TEXT)
+  must(ctx.sent.length === 0, "抛错时不该自己发消息（交给 app 的 safe()）")
+})
+
+await check("图都到位时逐张核对（没图时跳过，图是最后一步补的）", () => {
+  const root = path.join(pluginRoot, "resources", "route")
+  const boardImages = Object.values(BOARDS).flatMap((b) => b.images)
+  const entryImages = ENTRIES.flatMap((e) => e.images)
+  const present = [...boardImages, ...entryImages].filter((rel) => fs.existsSync(path.join(root, rel)))
+
+  if (!present.length) {
+    console.log("  （resources/route/img/ 还没有图，跳过逐张核对）")
+    return
+  }
+  must(
+    present.length === boardImages.length + entryImages.length,
+    `图只补了一部分：${present.length} / ${boardImages.length + entryImages.length}`,
+  )
+  for (const rel of present) {
+    const size = fs.statSync(path.join(root, rel)).size
+    must(size > 1024, `${rel} 体积只有 ${size} 字节，多半是坏图`)
+  }
+})
+
+await finish()

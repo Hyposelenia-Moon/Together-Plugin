@@ -53,6 +53,9 @@ export const DEFAULTS = {
     notifyAtStart: true,
     showUid: true,
   },
+  route: {
+    enabled: true,
+  },
   birthday: {
     enabled: true,
     notifyHour: 9,

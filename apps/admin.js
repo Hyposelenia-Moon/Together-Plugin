@@ -1,4 +1,4 @@
-/** `#组队开关` / `#生日开关` / `#周报开关` —— 群级模块开关（master） */
+/** `#组队开关` / `#路线开关` / `#生日开关` / `#周报开关` —— 群级模块开关（master） */
 import { AppBase } from "../components/base.js"
 import { PLUGIN_DSC, PLUGIN, PRIORITY, REG, MODULE_TITLES, MODULES } from "../components/constants.js"
 import { config, moduleEnabled } from "../components/config.js"
@@ -13,6 +13,7 @@ export class TogetherAdmin extends AppBase {
       priority: PRIORITY,
       rule: [
         { reg: REG.coopSwitch, fnc: "coopSwitch", permission: "master" },
+        { reg: REG.routeSwitch, fnc: "routeSwitch", permission: "master" },
         { reg: REG.birthdaySwitch, fnc: "birthdaySwitch", permission: "master" },
         { reg: REG.reportSwitch, fnc: "reportSwitch", permission: "master" },
       ],
@@ -21,6 +22,10 @@ export class TogetherAdmin extends AppBase {
 
   async coopSwitch() {
     return this.safe(() => this.switchModule("coop"))
+  }
+
+  async routeSwitch() {
+    return this.safe(() => this.switchModule("route"))
   }
 
   async birthdaySwitch() {
@@ -48,7 +53,7 @@ export class TogetherAdmin extends AppBase {
     /** 全局配置关着的时候，群开关开着也没用，得说清楚 */
     if (next && !config?.[module]?.enabled) lines.push(`注意：全局配置里 ${module}.enabled 是关的，开了也不会响应。`)
 
-    /** 顺带把另外两个模块的当前状态列出来，省得一条条试 */
+    /** 顺带把另外几个模块的当前状态列出来，省得一条条试 */
     const others = MODULES.filter(m => m !== module).map(m => {
       const on = moduleEnabled(state, gid, m)
       return `${MODULE_TITLES[m]}${on ? "开" : "关"}`

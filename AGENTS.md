@@ -1,7 +1,7 @@
 # Together-Plugin
 
-云崽插件：联机组队、生日与周年、群周报。文档入口是 `docs/设计文档.md`（决策与约束），**改行为前先读它**；
-实现口径按主题拆在 `docs/` 下 8 册（架构 / 功能与命令 / 模块-联机 / 模块-生日与周年 / 模块-周报 /
+云崽插件：联机组队、路线查询、生日与周年、群周报。文档入口是 `docs/设计文档.md`（决策与约束），**改行为前先读它**；
+实现口径按主题拆在 `docs/` 下 9 册（架构 / 功能与命令 / 模块-联机 / 模块-路线查询 / 模块-生日与周年 / 模块-周报 /
 模块-出图与风格 / 配置与锅巴 / 待办与规划），索引见设计文档开头。
 
 ## 硬约束
@@ -20,7 +20,9 @@
 | `components/` | 纯函数与共享服务（配置、渲染、字体、JSON 读写…） | 持业务状态 |
 | `resources/` | 模板与静态资源 | 写文件 |
 
-三个业务模块（coop / birthday / report）互不 import，跨模块数据一律经 `apps/` 传。
+四个业务模块（coop / route / birthday / report）互不 import，跨模块数据一律经 `apps/` 传。
+
+`modules/route/` 是唯一**完全无状态**的业务模块：不读也不写 `data/`、不挂定时任务、不 import 其它模块，词条表是代码里的常量。
 
 `modules/update/` 不是业务模块：它只把 `#更新联机` 转发给框架的 `plugins/other/update.js`，**不许自己实现 git / 重启**（否则会和框架的行为分叉，漏掉「远程地址错误 / 合并冲突 / `package.json` 变了才装依赖」这些分支）。
 
@@ -37,6 +39,24 @@
 | `index.js` | 业务编排：命令入口 + `sweep()`，唯一会 `throw ValidationError` 的一层 |
 
 `apps/coop.js` 只做「正则取参数 → 调 `modules/coop/index.js` → 把异常交给 `safe()`」，不写业务判断。
+
+### `modules/route/` 的文件分工（0.5.0 起）
+
+| 文件 | 职责 |
+| --- | --- |
+| `catalog.js` | **唯一数据源**：`CATEGORIES` 9 类 / `REFRESH` 5 类 / `BOARDS` 5 张总览 / `DOCS` 两条外链 / `ENTRIES` 151 条；加词条只改这里 |
+| `query.js` | 匹配，**纯函数**：`normalize` / `buildIndex` / `search` 五级降级（标题精确 → 别名精确 → 唯一包含 → 多命中 → 没找到） |
+| `text.js` | 词条文本、候选列表、五张总览的文本回退，所有面向用户的句子都在这里 |
+| `constants.js` | 固定文案（`NEED_GROUP_TEXT` / `MISSING_IMAGE_TEXT` / `QUERY_TIP` / `CATALOG_CMD`） |
+| `index.js` | 业务编排：命令入口 + 发图，唯一会 `throw ValidationError` 的一层 |
+
+`apps/route.js` 同样只做参数与异常处理，**没有 `task`**：路线图是静态图片，不需要定时任务。
+
+### 路线模块的三条硬约束
+
+1. **图片必须用 `"file://" + 绝对路径.replace(/\\/g, "/")`**，不能用 `pathToFileURL()`：框架的 `Bot.Buffer()` 只做 `replace(/^file:\/\//, "")` + `fs.statSync`，**不解码百分号**，编码过的路径会读不到文件。
+2. **图缺了回同源文本并 `return true`**，不能 `return false`：命令已经处理过了，返 false 会把消息让给 Atlas-Plugin 的 `^#(.+)$` 兜底，表现成「发出去多出一条图鉴」。
+3. **不做模糊纠错**：编辑距离会把「蘑菇」纠到「蕈猪」。匹配只认标题与别名，`note` 里的长句不参与。
 
 ### `modules/birthday/` 的文件分工（0.3.0 起）
 
@@ -63,7 +83,7 @@
 | `constants.js` | 固定文案（`QUIET_TIP` / `HIGHLIGHT_LOST` / `WEEKLY_TIP`） |
 | `index.js` | 业务编排：`onMessage` / `flush` / `sweep` / `show`，唯一会 `throw ValidationError` 的一层 |
 
-`apps/report.js` 是三模块里**唯一常驻监听**的 app：`init()` 里挂 `Bot.on("message.group")`，并 `this.addCleanup()` 注销。
+`apps/report.js` 是四个模块里**唯一常驻监听**的 app：`init()` 里挂 `Bot.on("message.group")`，并 `this.addCleanup()` 注销。
 
 ## 周报采集的四条硬约束
 
@@ -83,9 +103,11 @@
 
 - 正则的**唯一来源**是 `components/constants.js` 的 `COMMANDS`，`REG` 由它派生
 - 帮助文案从同一份 `COMMANDS` 生成（`resources/help/help-cfg.js`），不手写第二份
+- 每条命令必须写显式 `module` 字段（`coop` / `route` / `birthday` / `report` / `meta`）：帮助分组直接读它。早先靠 key 前缀猜，路线命令猜不出来会被兜底算进群周报
 - `ready: false` 的命令表示「入口已挂、业务未实现」，命中时回「还没开放」并 `return true`
 - **未命中一律 `return false`**，把命令让给别的插件；命中后不要 `return false`（那等于没处理）
 - `#组队结束` / `#组队解散` 必须排在 `#组队` 之前，否则会被 `^#组队(?:\s+(.+))?$` 吃掉
+- `#路线` 与 `#路线开关` 是两条独立正则，不靠参数分支：`#路线` 的 `(.+)?` 会把 `开关` 当词条吞掉
 
 ### 更新别名（`#更新联机`）
 
@@ -114,6 +136,14 @@
 - `sys.scale` 必须是**字符串** `style=transform:scale(x)`（照 miao `Cfg.scale()`）：传数字会展开成非法属性，缩放静默失效
 - `templateData(tpl, data)` 里业务数据**覆盖**公共默认值（`{ ...commonData(), ...data, sys }`），贺卡的 `elem` / `elemUrl` 靠这个覆盖掉联机用的 `hydro`
 
+### 静态图（路线模块）
+
+路线图是已经出好的 PNG，**不在这条链上**：不过 `render.js`、不编译模板、不碰 puppeteer，直接 `globalThis.segment.image(...)` 发。
+
+- 路径必须是 `"file://" + 绝对路径.replace(/\\/g, "/")`；**不能用 `pathToFileURL()`**，框架的 `Bot.Buffer()` 不解码百分号
+- 图缺了回同源文本并 `return true`（命令已处理，返 false 会被 Atlas 的兜底规则接走）
+- 图发送失败只记日志、回文本，**不重试**
+
 ## 数据
 
 写入统一走 `components/json-file.js`：群级锁串行（10s 超时）、`*.tmp` → fsync → rename、坏文件改名 `*.broken-<时间戳>` 后重建。
@@ -126,6 +156,7 @@
 
 - `apps/coop.js` 挂每分钟的 `sweep`（到期收队 + 到点提醒）；`apps/birthday.js` 挂每小时整点的 `sweep`（只在 `notifyHour` 那个整点真干活）
 - `apps/report.js` 挂两条：`0 * * * * *` 落盘（`reportFlush`）与 `0 0 * * * *` 结算 + 到点发送（`reportSweep`）
+- `apps/route.js` **不挂任务**：路线图是静态图片，没有任何要按时算的东西
 - cron 六段（秒在最前）
 - 框架 `loader.js:570` 是 `await i.fnc()` **直接调用**：task 的 `fnc` **必须是函数**（`this.xxx.bind(this)`），写成方法名字符串会在真机抛 `i.fnc is not a function`。rule 的 `fnc` 才是字符串
 - task 只能在 `super()` 之后赋值（构造参数里还拿不到 `this`）
@@ -142,6 +173,7 @@ node test/run.mjs
 - 每个套件的第一条 import 必须是 `./env.mjs`
 - 临时产物只写 `test/.test-tmp/`，跑套件不许在仓库里留下 `config/config.yaml` 或 `data/` 下的文件
 - 新增回归前，先临时还原被修的代码确认它会转红，再恢复
+- **`modules/route/index.js` 要动态 import**：它 import 了 `components/base.js`，后者在模块求值时就抓 `globalThis.plugin`。套件必须先 `installFrameworkStubs()` 再 `await import(...)`，否则报「找不到框架的 plugin 基类」
 - **套件要能在两种目录里跑出同样结果**：独立 checkout（`D:\文件\...`，没有兄弟插件）与部署目录（`<bot根>/plugins/Together-Plugin`，旁边就是真实 miao）。凡是会 `import("../../miao-plugin/...")` 的代码，必须把加载器做成可注入（见 `gameNameOf` 的 `loadPlayer`），否则在部署目录会真的把 miao 加载进来 —— 断言可能全过，但进程不退出（miao 的模块持有句柄），表现为「套件超时被杀」
 - **`yaml` / `art-template` 由宿主提供，插件目录不声明依赖**：`components/config.js`、`guoba/index.js` 与两个套件直接 `import`，在 bot 里靠 bot 根解析；独立 checkout 与 CI 靠 `npm install --no-save` 临时装（不写 `package.json`、不生成锁文件）。**改 CI 时别删掉装依赖那一步**，否则 7 个套件会在 import 阶段 `ERR_MODULE_NOT_FOUND`
 - 细节见 `test/README.md`

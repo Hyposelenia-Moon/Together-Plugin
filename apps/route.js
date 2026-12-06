@@ -1,0 +1,75 @@
+/**
+ * 路线查询入口
+ *
+ * 与其它 app 同构：只做「判模块开关、抽正则参数、把活交给 modules/route」。
+ * 与三个业务模块的唯一区别是**没有定时任务** —— 路线图是静态图片，
+ * 不需要扫描，也不需要落盘（词条表本身就是代码里的常量）。
+ */
+import { AppBase } from "../components/base.js"
+import { PLUGIN_DSC, PLUGIN, PRIORITY, REG } from "../components/constants.js"
+import { config, moduleEnabled } from "../components/config.js"
+import { readState } from "../components/state.js"
+import * as route from "../modules/route/index.js"
+
+export class TogetherRoute extends AppBase {
+  constructor() {
+    super({
+      name: PLUGIN,
+      dsc: PLUGIN_DSC,
+      event: "message",
+      priority: PRIORITY,
+      /**
+       * 顺序即匹配顺序：`#路线 <词条>` 放最前，但它以 `#路线` 开头，
+       * 不会吃掉下面五条（那五条开头是 `#上限`/`#锄地`/`#单人`/`#萌新`）。
+       */
+      rule: [
+        { reg: REG.routeQuery, fnc: "routeQuery" },
+        { reg: REG.routeLimits, fnc: "routeLimits" },
+        { reg: REG.routeMining, fnc: "routeMining" },
+        { reg: REG.routeGather, fnc: "routeGather" },
+        { reg: REG.routeStarter, fnc: "routeStarter" },
+        { reg: REG.routeTips, fnc: "routeTips" },
+      ],
+    })
+  }
+
+  /** 本群路线模块是否开着（关着时静默放行给别的插件） */
+  enabled() {
+    return moduleEnabled(readState(), this.groupId, "route") && Boolean(config?.route?.enabled)
+  }
+
+  /** `#路线 [词条]`：带词条查图，不带词条给引导 */
+  async routeQuery() {
+    if (!this.enabled()) return false
+    return this.safe(async () => {
+      const arg = String(this.e?.msg ?? "").match(REG.routeQuery)?.[1] ?? ""
+      if (arg.trim()) return route.query(this, arg)
+      return route.guide(this)
+    })
+  }
+
+  async routeLimits() {
+    if (!this.enabled()) return false
+    return this.safe(async () => route.showBoard(this, "limits"))
+  }
+
+  async routeMining() {
+    if (!this.enabled()) return false
+    return this.safe(async () => route.showBoard(this, "mining"))
+  }
+
+  async routeGather() {
+    if (!this.enabled()) return false
+    return this.safe(async () => route.showBoard(this, "gather"))
+  }
+
+  async routeStarter() {
+    if (!this.enabled()) return false
+    return this.safe(async () => route.showBoard(this, "starter"))
+  }
+
+  async routeTips() {
+    if (!this.enabled()) return false
+    return this.safe(async () => route.showBoard(this, "tips"))
+  }
+}

@@ -17,6 +17,7 @@ import { PLUGIN, PLUGIN_DSC, PLUGIN_TITLE } from "../components/constants.js"
 import { log } from "../components/logger.js"
 import { pluginVersion, yunzaiName, yunzaiVersion } from "../components/version.js"
 import { getSchema as coopSchema } from "./coop.js"
+import { getSchema as routeSchema } from "./route.js"
 import { getSchema as birthdaySchema } from "./birthday.js"
 import { getSchema as reportSchema } from "./report.js"
 
@@ -77,7 +78,7 @@ export function supportGuoba() {
   return {
     pluginInfo,
     configInfo: {
-      schemas: withWarnBanner([...coopSchema(), ...birthdaySchema(), ...reportSchema()]),
+      schemas: withWarnBanner([...coopSchema(), ...routeSchema(), ...birthdaySchema(), ...reportSchema()]),
 
       getConfigData() {
         const read = readCurrentConfigWithStatus()
