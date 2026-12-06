@@ -364,6 +364,39 @@ check("每条命令都落在正确的帮助分组里（没被兜底规则吞掉�
   }
 })
 
+check("帮助页的分组内顺序是「给人读的顺序」，不是 COMMANDS 的匹配顺序", () => {
+  /**
+   * 2026-12-06 用户提「排版顺序逻辑」：`COMMANDS` 的数组顺序是**正则匹配顺序**
+   * （`#组队结束` 必须排在 `#组队` 前面），直接拿来展示会变成
+   * 「收尾命令在主命令前面」「开关排在第一条」。
+   *
+   * 口径：主命令第一、流程命令居中（加入 → 退出 → 收尾）、`#XX开关` 一律最后。
+   */
+  const groups = helpData().helpGroup
+  const titlesOf = name => groups.find(g => g.group === name).list.map(i => i.title)
+
+  must(
+    JSON.stringify(titlesOf("联机")) ===
+      JSON.stringify(["#组队 [目标] [时间]", "#上车 [编号]", "#下车 [编号]", "#组队结束 <编号>", "#组队解散 <编号>", "#组队开关"]),
+    `联机分组的顺序不对：${titlesOf("联机").join(" → ")}`,
+  )
+  must(
+    JSON.stringify(titlesOf("生日与周年")) === JSON.stringify(["#生日 [日期 | 删除]", "#建群日 <YYYY-MM-DD>", "#生日开关"]),
+    `生日分组的顺序不对：${titlesOf("生日与周年").join(" → ")}`,
+  )
+  must(
+    JSON.stringify(titlesOf("群周报")) === JSON.stringify(["#周报", "#周报开关"]),
+    `周报分组的顺序不对：${titlesOf("群周报").join(" → ")}`,
+  )
+  /** 通用规则：任何以「开关」结尾的命令都不能排在本组第一条，也不能排在最后一条之前 */
+  for (const g of groups) {
+    const titles = g.list.map(i => i.title)
+    const idx = titles.findIndex(t => t.endsWith("开关"))
+    if (idx === -1) continue
+    must(idx === titles.length - 1, `「${g.group}」的开关命令应排在最后，实际第 ${idx + 1}/${titles.length} 条：${titles.join(" → ")}`)
+  }
+})
+
 check("主题样式表具备基本可读性（令牌齐全、没有模板占位符）", () => {
   const base = readText("resources/common/theme/base.css")
   const components = readText("resources/common/theme/components.css")

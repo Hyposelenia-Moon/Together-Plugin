@@ -27,6 +27,28 @@ const GROUPS = [
 ]
 
 /**
+ * 分组内的**显示顺序**（0.7.0 补，2026-12-06 用户提「排版顺序逻辑」）
+ *
+ * 为什么不直接用 `COMMANDS` 的数组顺序：那个顺序是**正则匹配顺序**
+ * （`#组队结束` 必须排在 `#组队` 前面，否则会被 `^#组队(?:\s+(.+))?$` 吃掉），
+ * 拿它当展示顺序就会出现「收尾命令在主命令前面」「开关排在第一条」这种读起来别扭的排列。
+ *
+ * 展示顺序的口径（每个分组都适用）：
+ *   ① 主命令（不带参数就能用、用得最多的那条）排第一
+ *   ② 参与类命令居中，按「加入 → 退出 → 收尾」的自然流程
+ *   ③ `#XX开关` 一律**收到最后**：它是运维命令，不是日常要发的
+ *
+ * 没在这张表里登记的 key 会按 `COMMANDS` 的原顺序排在末尾（新增命令不会凭空消失）。
+ */
+const HELP_ORDER = {
+  coop: ["coopBoard", "coopJoin", "coopLeave", "coopFinish", "coopDissolve", "coopSwitch"],
+  route: ["routeMenu", "routeSwitch"],
+  birthday: ["birthdayList", "founding", "birthdaySwitch"],
+  report: ["reportShow", "reportSwitch"],
+  meta: ["helpSelf", "updateSelf"],
+}
+
+/**
  * 帮助页里每条命令的说明
  *
  * 单独一张表，不去改 `COMMANDS.desc`：那里的说明是写给维护者看的
@@ -61,14 +83,28 @@ const HELP_DESC = {
  */
 export function helpData() {
   const helpGroup = GROUPS.map(g => {
-    const list = COMMANDS.filter(c => c.ready && c.help !== false && c.module === g.module).map(c => ({
-      title: c.cmd,
-      desc: HELP_DESC[c.key] || c.desc,
-    }))
+    const list = COMMANDS.filter(c => c.ready && c.help !== false && c.module === g.module)
+      .sort((a, b) => orderOf(g.module, a.key) - orderOf(g.module, b.key))
+      .map(c => ({
+        title: c.cmd,
+        desc: HELP_DESC[c.key] || c.desc,
+      }))
     return { group: g.title, list }
   }).filter(g => g.list.length)
 
   return { helpCfg, helpGroup }
+}
+
+/**
+ * 取某条命令在本分组里的显示位次
+ *
+ * 在 `HELP_ORDER` 里登记过的按登记顺序；没登记的给一个大数，让它排到末尾
+ * （`COMMANDS` 的 `Array.prototype.sort` 是稳定的，未登记的之间仍保持原顺序）。
+ */
+function orderOf(module, key) {
+  const order = HELP_ORDER[module] || []
+  const i = order.indexOf(key)
+  return i === -1 ? order.length + 100 : i
 }
 
 /** 帮助图的纯文本回退（图挂了也得能看到命令） */
