@@ -8,7 +8,7 @@
  *
  * 只拼字符串，不做 IO、不看配置，方便直接断言。
  */
-import { BOARDS, CATEGORIES, DOCS, ENTRIES, entriesByRefresh, entriesOf, REFRESH } from "./catalog.js"
+import { BOARDS, CATEGORIES, DOCS, ENTRIES, LIMITS, entriesByRefresh, entriesOf, REFRESH } from "./catalog.js"
 import { CATALOG_CMD, MENU_CMD, MENU_TIP, MISSING_IMAGE_TEXT, QUERY_TIP } from "./constants.js"
 import { categoryTitleOf } from "./query.js"
 
@@ -74,26 +74,23 @@ function boardText(title, desc, groups) {
   return lines.join("\n")
 }
 
-/** `#上限与刷新` 的文本版（这张表内容固定，直接写死） */
+/**
+ * `#上限与刷新` 的文本版
+ *
+ * 数据来自 `catalog.js` 的 `LIMITS`（与出图同一份），`layout` 决定怎么摊平：
+ * `inline` 用「 / 」连成一行，`rows` 一行一条。
+ */
 export function limitsText() {
-  return [
-    "【上限与刷新】",
-    "",
-    "— 每日获取上限 —",
-    "精英怪 400 只 / 普通怪 2000 只 / 肉类 200 只 / 矿物 无上限",
-    "",
-    "— 背包上限 —",
-    "采集物 9999 / 矿物 99999 / 料理 2000 / 口袋锚点 99",
-    "加工材料 9999 / 便携锅 99 / 木材 9999 / 种子 40 / 仙速瓶 99",
-    "",
-    "— 刷新时间 —",
-    "上限刷新：每日 4:00",
-    "精英怪：4:00；普通怪：击杀后 12 小时",
-    "兽肉禽肉：击杀后 12 小时；吓跑后 0 点与 12 点",
-    "鱼肉：击杀后 12 小时；采集动物与昆虫：12 小时",
-    "水晶/紫水晶/萃凝晶：经过 3 次 0 点；白铁矿/星银矿：经过 2 次 0 点",
-    "铁矿：每日 0 点；地方特产：46 小时；非特产：每日 0 点；小动物：12 小时",
-  ].join("\n")
+  const lines = ["【上限与刷新】"]
+  for (const block of LIMITS) {
+    lines.push("", `— ${block.title} —`)
+    if (block.layout === "inline") {
+      lines.push(block.rows.map(r => `${r.name} ${r.value}`).join(" / "))
+    } else {
+      for (const row of block.rows) lines.push(`${row.name}：${row.value}`)
+    }
+  }
+  return lines.join("\n")
 }
 
 /** `#锄地挖矿指令` 的文本版：怪物 / 肉类 / 矿物 三块 */

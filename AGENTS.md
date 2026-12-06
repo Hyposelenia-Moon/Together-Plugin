@@ -44,13 +44,14 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `catalog.js` | **唯一数据源**：`CATEGORIES` 9 类 / `REFRESH` 5 类 / `BOARDS` 5 张总览 / `DOCS` 两条外链 / `ENTRIES` 151 条；加词条只改这里 |
+| `catalog.js` | **唯一数据源**：`CATEGORIES` 9 类 / `REFRESH` 5 类 / `BOARDS` 5 张总览 / `LIMITS` 3 张表 / `DOCS` 两条外链 / `ENTRIES` 151 条；加词条只改这里 |
 | `query.js` | 匹配，**纯函数**：`normalize` / `buildIndex` / `search` 五级降级（标题精确 → 别名精确 → 唯一包含 → 多命中 → 没找到） |
 | `text.js` | 词条文本、候选列表、五张总览的文本回退，所有面向用户的句子都在这里 |
-| `constants.js` | 固定文案（`NEED_GROUP_TEXT` / `MISSING_IMAGE_TEXT` / `QUERY_TIP` / `CATALOG_CMD`） |
+| `view.js` | 两张图的 view model：`menuData()`（菜单）+ `boardData(key)`（五条总览），只组装数据不拼 HTML |
+| `constants.js` | 固定文案（`NEED_GROUP_TEXT` / `MISSING_IMAGE_TEXT` / `QUERY_TIP` / `CATALOG_CMD` / `BOARD_TIPS` / `PENDING_TEXT`） |
 | `index.js` | 业务编排：命令入口 + 发图，唯一会 `throw ValidationError` 的一层 |
 
-`apps/route.js` 同样只做参数与异常处理，**没有 `task`**：路线图是静态图片，不需要定时任务。
+`apps/route.js` 同样只做参数与异常处理，**没有 `task`**：路线图与总览图都是静态内容，不需要定时任务。
 
 ### 路线模块的三条硬约束
 
@@ -136,9 +137,19 @@
 - `sys.scale` 必须是**字符串** `style=transform:scale(x)`（照 miao `Cfg.scale()`）：传数字会展开成非法属性，缩放静默失效
 - `templateData(tpl, data)` 里业务数据**覆盖**公共默认值（`{ ...commonData(), ...data, sys }`），贺卡的 `elem` / `elemUrl` 靠这个覆盖掉联机用的 `hydro`
 
-### 静态图（路线模块）
+### 路线模块的两条发图路径
 
-路线图是已经出好的 PNG，**不在这条链上**：不过 `render.js`、不编译模板、不碰 puppeteer，直接 `globalThis.segment.image(...)` 发。
+路线模块有**两种图**，走两条不同的路：
+
+| 图 | 生成方式 | 模板 |
+| --- | --- | --- |
+| 菜单图 + 五条总览图 | 模板链：`renderOrFallback()` → art-template → puppeteer | `route/menu.html`、`route/board.html` |
+| 词条路线图（`#路线 <词条>`） | 直接 `globalThis.segment.image(...)`，**不过 puppeteer** | 无（已出好的 PNG） |
+
+**0.6.0 起五条总览全部是 HTML 图**（`board.html` 一张模板吃五条，按 `group.kind` 分支画胶囊 / 表格 / 清单 / 链接），
+`catalog.js` 的 `BOARDS` 里不再有 `images` 字段。`#锄地技巧收录整合` 正文仍在腾讯文档，图上标「内容整理中」。
+
+静态图那条路的硬约束：
 
 - 路径必须是 `"file://" + 绝对路径.replace(/\\/g, "/")`；**不能用 `pathToFileURL()`**，框架的 `Bot.Buffer()` 不解码百分号
 - 图缺了回同源文本并 `return true`（命令已处理，返 false 会被 Atlas 的兜底规则接走）
@@ -156,7 +167,7 @@
 
 - `apps/coop.js` 挂每分钟的 `sweep`（到期收队 + 到点提醒）；`apps/birthday.js` 挂**每天**一次，cron 由 `birthday.notifyHour` 生成（`0 0 <notifyHour> * * *`）—— 生日是一次性数据，扫第二遍只会重复读盘
 - `apps/report.js` 挂两条：`0 * * * * *` 落盘（`reportFlush`）与 `0 0 * * * *` 结算 + 到点发送（`reportSweep`）
-- `apps/route.js` **不挂任务**：路线图是静态图片，没有任何要按时算的东西
+- `apps/route.js` **不挂任务**：路线图与总览图都是静态内容，没有任何要按时算的东西
 - cron 六段（秒在最前）
 - **高频 cron 必须写 `log: false`**：框架 `startTask()` 默认按 `mark` 级打「开始处理 / 完成」，每分钟的任务会把控制台刷满。降级后失败仍由 `sweep()` 内部的 `log("error")` 记录
 - 框架 `loader.js:570` 是 `await i.fnc()` **直接调用**：task 的 `fnc` **必须是函数**（`this.xxx.bind(this)`），写成方法名字符串会在真机抛 `i.fnc is not a function`。rule 的 `fnc` 才是字符串

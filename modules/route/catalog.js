@@ -42,42 +42,94 @@ export const REFRESH = [
 ]
 
 /**
- * 五条总览命令与它们对应的图
+ * 五条总览命令
  *
- * `pending: true` 表示内容还没落地（腾讯文档正文尚未整理），
- * 此时命令回链接 + 一句说明，不假装有图。
+ * 0.6.0 起这五条**全部是 HTML 出图**（`resources/route/<key>.html`），
+ * 不再引用 `img/index/*.jpg`：那些静态图一直没做出来，群里只能看到占位图 + 长文本。
+ * 图里的正文就来自这份表（标题 / 说明）与下面的 `LIMITS`。
  */
 export const BOARDS = {
   limits: {
     title: "上限与刷新",
     desc: "每日获取上限、背包上限、材料刷新时间",
-    images: ["img/index/limits.jpg"],
   },
   mining: {
     title: "锄地挖矿指令",
     desc: "怪物 / 肉类 / 矿物的全部可查词条",
-    images: ["img/index/mining.jpg"],
   },
   gather: {
     title: "单人采集指令",
     desc: "按刷新周期排列的可采集物",
-    images: ["img/index/gather.jpg"],
   },
   starter: {
     title: "萌新锄地指南",
     desc: "路线名（-6 / +6V2 / 6+2 / 小怪a / 禁传 / 富矿 / 速矿）都是什么意思",
-    images: ["img/index/starter.jpg"],
   },
-  /**
-   * 这一条目前没有图（正文还在腾讯文档里，`DOCS.tips` 只存链接）：
-   * `images` 空着，`showBoard` 会走文本分支回链接。
-   */
   tips: {
     title: "锄地技巧收录整合",
     desc: "锄地技巧与冷知识合集",
-    images: [],
   },
 }
+
+/**
+ * `#上限与刷新` 的三张表：**唯一来源**
+ *
+ * 出图（`view.js`）与文本回退（`text.js`）都读这一份，改数值只改这里。
+ * `layout` 决定两种落法：
+ *   - `inline`：一行内 `名称 值 / 名称 值`（文本回退）或格子（图）
+ *   - `rows`：一行一条 `名称：值`
+ */
+export const LIMITS = [
+  {
+    id: "daily",
+    title: "每日获取上限",
+    layout: "inline",
+    cols: 4,
+    rows: [
+      { name: "精英怪", value: "400 只" },
+      { name: "普通怪", value: "2000 只" },
+      { name: "肉类", value: "200 只" },
+      { name: "矿物", value: "无上限" },
+    ],
+  },
+  {
+    id: "bag",
+    title: "背包上限",
+    layout: "inline",
+    cols: 3,
+    rows: [
+      { name: "采集物", value: "9999" },
+      { name: "矿物", value: "99999" },
+      { name: "料理", value: "2000" },
+      { name: "口袋锚点", value: "99" },
+      { name: "加工材料", value: "9999" },
+      { name: "便携锅", value: "99" },
+      { name: "木材", value: "9999" },
+      { name: "种子", value: "40" },
+      { name: "仙速瓶", value: "99" },
+    ],
+  },
+  {
+    id: "refresh",
+    title: "刷新时间",
+    layout: "rows",
+    cols: 1,
+    rows: [
+      { name: "上限刷新", value: "每日 4:00" },
+      { name: "精英怪", value: "每日 4:00" },
+      { name: "普通怪", value: "击杀后 12 小时" },
+      { name: "兽肉 / 禽肉", value: "击杀后 12 小时；吓跑后 0 点与 12 点" },
+      { name: "鱼肉", value: "击杀后 12 小时" },
+      { name: "采集动物与昆虫", value: "12 小时" },
+      { name: "水晶 / 紫水晶 / 萃凝晶", value: "经过 3 次 0 点" },
+      { name: "白铁矿 / 星银矿", value: "经过 2 次 0 点" },
+      { name: "铁矿", value: "每日 0 点" },
+      { name: "地方特产", value: "46 小时" },
+      { name: "非特产", value: "每日 0 点" },
+      { name: "小动物", value: "12 小时" },
+    ],
+  },
+]
 
 /** 只有链接、没有图的命令 */
 export const DOCS = {

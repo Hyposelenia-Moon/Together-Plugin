@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{title}}</title>
+  {{if miaoReady}}
+  <link rel="preload" href="{{fontBody}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontNumber}}" as="font" type="font/woff" crossorigin />
+  {{/if}}
+  <link rel="stylesheet" type="text/css" href="{{themeBaseCss}}" />
+  <link rel="stylesheet" type="text/css" href="{{themeComponentsCss}}" />
+  <style>
+    /* 路线总览图：页头 + 若干分组卡 + 提示 + 页脚
+       （骨架、类名、字号、间距、配色照 Meta-Plugin 的页面；颜色只引用 :root 令牌）
+
+       0.6.0 起五条总览命令共用这一个模板，按 group.kind 分支：
+         chips  词条胶囊（#锄地挖矿指令 / #单人采集指令）
+         stats  数值格子（#上限与刷新 的每日上限、背包上限）
+         rows   键值行  （#上限与刷新 的刷新时间）
+         list   名称 + 说明（#萌新锄地指南 的路线名解释）
+         links  外链框  （腾讯文档） */
+
+    /* ── 词条胶囊：标题只写名字，自动换行 ──
+       颜色按分组轮换（金色 / 蓝色 / 紫色 / 绿色），避免几十个同色胶囊糊成一片；
+       颜色一律走 :root 令牌，不写死色值 */
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 2px 0 2px 4px;
+    }
+    .chip {
+      padding: 2px 12px;
+      border-radius: 999px;
+      background: var(--card-2);
+      border: 1px solid var(--line-soft);
+      font-size: 18px;
+      color: var(--text-2);
+      line-height: 1.5;
+      white-space: nowrap;
+    }
+    /* 轮换配色：卡片序号对 4 取模，同组内颜色一致、相邻组之间不撞色 */
+    .tone-0 .chip {
+      background: var(--gold-soft);
+      border-color: var(--gold-line);
+      color: var(--gold);
+    }
+    .tone-1 .chip {
+      background: var(--accent-soft);
+      border-color: var(--accent-line);
+      color: var(--accent);
+    }
+    .tone-2 .chip {
+      background: var(--purple-soft);
+      border-color: var(--purple-line);
+      color: var(--accent-2);
+    }
+    .tone-3 .chip {
+      background: var(--green-soft);
+      border-color: var(--green-line);
+      color: var(--green);
+    }
+
+    /* ── 分组卡的标题行：标题 + 右侧条数/说明 ── */
+    .group-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+    .group-note {
+      flex: none;
+      font-size: 16px;
+      color: var(--muted-2);
+    }
+
+    /* ── 数值格子：列数由 group.cols 决定 ── */
+    .stat-grid {
+      grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+    }
+
+    /* ── 键值行：刷新时间那 12 条 ── */
+    .kv-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 2px 0 2px 4px;
+      font-size: 19px;
+    }
+    .kv-name {
+      flex: none;
+      color: var(--muted);
+    }
+    .kv-value {
+      flex: 1;
+      min-width: 0;
+      text-align: right;
+      color: var(--text);
+    }
+
+    /* ── 名称 + 说明（萌新指南） ── */
+    .list-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      padding: 3px 0 3px 4px;
+      font-size: 19px;
+    }
+    .list-name {
+      flex: none;
+      font-weight: 700;
+      color: var(--gold);
+    }
+    .list-value {
+      flex: 1;
+      min-width: 0;
+      color: var(--text-2);
+    }
+
+    /* ── 外链框 ── */
+    .link-box {
+      margin: 2px 0 4px 4px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--card-3);
+      border: 1px solid var(--line-soft);
+      border-left: 3px solid var(--accent);
+    }
+    .link-title {
+      font-size: 19px;
+      color: var(--accent);
+    }
+    .link-url {
+      margin-top: 2px;
+      font-size: 16px;
+      color: var(--muted-2);
+      word-break: break-all;
+    }
+
+    /* ── 「内容整理中」标记 ── */
+    .pending-tag {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--gold-line);
+      background: var(--gold-soft);
+      font-size: 15px;
+      color: var(--gold);
+      vertical-align: middle;
+    }
+
+    /* ── 提示语：页脚上方一行弱化文字 ── */
+    .page-tip {
+      padding: 6px 2px 0;
+      font-size: 17px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* 唯一适配点：@font-face 由 font.js 生成后内联（字体引用 miao，不复制进仓库）；
+       元素底同理，指向 miao 的 bg-hydro.webp，取不到时回落到主题的柔和渐变 */
+    {{@themeFontFace}}
+    :root {
+      {{@themeArt}}
+    }
+  </style>
+</head>
+<body class="page--elem" style="zoom:{{renderScale}}">
+  <div class="page page--elem">
+    <div class="page-inner">
+      <div class="card head-card">
+        <div class="header">
+          <div class="game-name">Together-Plugin · 路线查询</div>
+          <div class="title">{{title}}{{if pending}}<span class="pending-tag">{{pendingText}}</span>{{/if}}</div>
+          <div class="subtitle">{{groupName}} · {{summaryText}}</div>
+        </div>
+      </div>
+
+      {{each groups group}}
+      <div class="card body-card tone-{{group.tone}}">
+        <div class="card-title {{if group.kind === 'chips'}}card-title-gold{{else if group.kind === 'links'}}card-title-purple{{/if}}">
+          {{group.title}}<span class="dim">　{{group.count}}</span>
+        </div>
+        {{if group.note}}<div class="group-note" style="margin-bottom:6px">{{group.note}}</div>{{/if}}
+
+        {{if group.kind === 'chips'}}
+        <div class="chip-wrap">
+          {{each group.chips chip}}
+          <span class="chip">{{chip.title}}</span>
+          {{/each}}
+        </div>
+        {{/if}}
+
+        {{if group.kind === 'stats'}}
+        <div class="stat-grid" style="--cols:{{group.cols || 3}}">
+          {{each group.rows row}}
+          <div class="stat-cell">
+            <div class="stat-label">{{row.name}}</div>
+            <div class="stat-value">{{row.value}}</div>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+
+        {{if group.kind === 'rows'}}
+        {{each group.rows row}}
+        <div class="kv-row">
+          <span class="kv-name">{{row.name}}</span>
+          <span class="kv-value">{{row.value}}</span>
+        </div>
+        {{/each}}
+        {{/if}}
+
+        {{if group.kind === 'list'}}
+        {{each group.rows row}}
+        <div class="list-row">
+          <span class="list-name">{{row.name}}</span>
+          <span class="list-value">{{row.value}}</span>
+        </div>
+        {{/each}}
+        {{/if}}
+
+        {{if group.kind === 'links'}}
+        {{each group.links link}}
+        <div class="link-box">
+          <div class="link-title">{{link.title}}</div>
+          <div class="link-url">{{link.url}}</div>
+        </div>
+        {{/each}}
+        {{/if}}
+      </div>
+      {{/each}}
+
+      {{if tip}}<div class="page-tip">{{tip}}</div>{{/if}}
+
+      <div class="card foot-card">
+        <div class="copyright">Created By {{yunzaiName}} <span class="version">{{yunzaiVersion}}</span> &amp; Together-Plugin <span class="version">{{version}}</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

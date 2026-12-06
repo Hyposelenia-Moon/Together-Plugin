@@ -35,6 +35,8 @@ export const TPL = {
   report: "report/weekly",
   /** 路线菜单：五条入口 + 词条分类（0.5.1 起，`#锄地指令` 用它） */
   route: "route/menu",
+  /** 路线总览：五条总览命令共用一个模板，按 `group.kind` 分支（0.6.0 起） */
+  routeBoard: "route/board",
 }
 
 /** 模板文件是否存在（测试与降级判断用，不触发渲染） */

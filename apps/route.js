@@ -58,26 +58,26 @@ export class TogetherRoute extends AppBase {
 
   async routeLimits() {
     if (!this.enabled()) return false
-    return this.safe(async () => route.showBoard(this, "limits"))
+    return this.safe(async () => route.showBoard(this, this.e, "limits"))
   }
 
   async routeMining() {
     if (!this.enabled()) return false
-    return this.safe(async () => route.showBoard(this, "mining"))
+    return this.safe(async () => route.showBoard(this, this.e, "mining"))
   }
 
   async routeGather() {
     if (!this.enabled()) return false
-    return this.safe(async () => route.showBoard(this, "gather"))
+    return this.safe(async () => route.showBoard(this, this.e, "gather"))
   }
 
   async routeStarter() {
     if (!this.enabled()) return false
-    return this.safe(async () => route.showBoard(this, "starter"))
+    return this.safe(async () => route.showBoard(this, this.e, "starter"))
   }
 
   async routeTips() {
     if (!this.enabled()) return false
-    return this.safe(async () => route.showBoard(this, "tips"))
+    return this.safe(async () => route.showBoard(this, this.e, "tips"))
   }
 }

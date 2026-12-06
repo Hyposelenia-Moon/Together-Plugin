@@ -15,7 +15,7 @@ import { COMMANDS } from "../components/constants.js"
 import { boardData } from "../modules/coop/view.js"
 import { cardData } from "../modules/birthday/view.js"
 import { weeklyData } from "../modules/report/view.js"
-import { menuData } from "../modules/route/view.js"
+import { menuData, boardData as routeBoardData } from "../modules/route/view.js"
 import { helpData, helpText } from "../resources/help/help-cfg.js"
 import { createChecker, must, pluginRoot, readText } from "./_helper.mjs"
 
@@ -113,6 +113,7 @@ const DATA = {
     now: 1_800_000_000_000,
   }),
   "route/menu": () => menuData({ groupName: "测试群" }),
+  "route/board": () => routeBoardData("limits", { groupName: "测试群" }),
 }
 
 /**
@@ -242,6 +243,58 @@ check("联机列表图空群时给引导语而不是空白", () => {
   must(html.includes(empty.emptyTip), "空群列表图里没有引导语")
   /** 判 body 里的队伍卡（CSS 里也有 `.team` 选择器，不能拿类名直接判） */
   must(!html.includes('class="cont team"'), "空群不该渲染出队伍块")
+})
+
+check("路线菜单图渲染出五条入口、九个分类与词条总数", () => {
+  const tpl = TPL.route
+  must(hasTpl(tpl), `${tpl} 模板不存在`)
+  const html = renderText(tpl)
+  const data = DATA[tpl]()
+  for (const entry of data.entries) {
+    must(html.includes(entry.cmd), `菜单图里没有命令 ${entry.cmd}`)
+    must(html.includes(entry.desc), `菜单图里没有说明 ${entry.desc.slice(0, 12)}`)
+  }
+  for (const category of data.categories) {
+    must(html.includes(category.title), `菜单图里没有分类 ${category.title}`)
+    must(html.includes(String(category.count)), `菜单图里没有分类 ${category.title} 的条数`)
+  }
+  must(html.includes("Created By"), "菜单图缺少页脚")
+})
+
+check("路线总览图（board.html）五种版式都能渲染出来", () => {
+  const tpl = TPL.routeBoard
+  must(hasTpl(tpl), `${tpl} 模板不存在`)
+  const source = fs.readFileSync(tplFile(tpl), "utf8")
+
+  /** 五条总览各渲染一遍，断言各自正文都落在图上 */
+  const cases = [
+    ["limits", ["每日获取上限", "背包上限", "刷新时间", "400 只", "99999", "46 小时"]],
+    ["mining", ["摩拉路线", "普通怪物", "精英怪物", "丘丘人", "兽肉", "富矿"]],
+    ["gather", ["12 小时刷新", "每日 0 点刷新", "46 小时刷新 · 特产", "霓裳花", "莲子禽蛋羹"]],
+    ["starter", ["摩拉路线名", "矿物路线名", "详细文档", "-6", "速矿", "https://"]],
+    ["tips", ["文档", "https://", "内容整理中"]],
+  ]
+  for (const [key, expect] of cases) {
+    const html = unescapeHtml(template.render(source, templateData(tpl, routeBoardData(key, { groupName: "测试群" }))))
+    for (const piece of expect) must(html.includes(piece), `${key} 图里没有「${piece}」`)
+    must(!/\{\{[^}]*\}\}/.test(html), `${key} 渲染后仍有未替换的 {{…}} 占位符`)
+    must(html.includes("Created By"), `${key} 图缺少页脚`)
+  }
+
+  /** 胶囊只写标题：别名与备注不该漏到图上（用户 2026-12-06 定） */
+  const miningHtml = unescapeHtml(template.render(source, templateData(tpl, routeBoardData("mining", {}))))
+  must(!miningHtml.includes("也叫："), "胶囊不该带别名")
+})
+
+check("路线总览图按 group.kind 分支，五种版式各有对应结构", () => {
+  const source = fs.readFileSync(tplFile(TPL.routeBoard), "utf8")
+  for (const kind of ["chips", "stats", "rows", "list", "links"]) {
+    must(source.includes(`group.kind === '${kind}'`), `board.html 缺少 ${kind} 分支`)
+  }
+  /** 不允许在模板里硬编码某一条命令的内容（数据一律来自 view model） */
+  for (const word of ["丘丘人", "霓裳花", "400 只", "富矿"]) {
+    must(!source.includes(word), `board.html 不该写死内容「${word}」（应来自 boardData）`)
+  }
 })
 
 check("帮助文本回退包含同样的命令（图挂了也得看得到）", () => {

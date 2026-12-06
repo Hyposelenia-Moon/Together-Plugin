@@ -1,3 +1,19 @@
+# 0.6.0
+
+路线模块**五条总览命令全部改成 HTML 出图**，正文（表格 / 清单 / 文档链接）画进图里，不再依赖静态 PNG 与纯文本。
+
+- 新增 `resources/route/board.html`：**一张模板吃五条命令**，按 `group.kind` 分支画五种块——`chips`（词条胶囊）、`stats`（三列数值）、`rows`（键值行）、`list`（名称 + 说明）、`links`（文档链接框）；骨架与 `menu.html` 同款（`page--elem` + `head-card` / `body-card` / `foot-card`）
+- 胶囊按分组在**金 / 蓝 / 紫 / 绿**四色间轮换（`.tone-0`–`.tone-3`，颜色全走 `:root` 令牌）：几十个同色胶囊糊成一片看着累
+- `catalog.js` 新增 `LIMITS`（每日上限 / 背包上限 / 刷新时间三张表，25 条数值），成为 `#上限与刷新` 的唯一数据源，出图与文本回退共用
+- `catalog.js` 的 `BOARDS` 删掉 `images` 字段；`resources/route/img/index/` 四张 PNG 一并删除（本来也从未落地）
+- `modules/route/view.js` 重写：新增 `boardData(key)`，产出 `{ title, desc, groupName, summaryText, groups, tip, pending, pendingText }`；分组构造器分五种，未知 key 返回 `null`
+- `modules/route/index.js`：`showBoard(ctx, e, key)` 增加 `e` 参数，改走 `renderOrFallback` + `TPL.routeBoard`；`apps/route.js` 五处调用同步传 `this.e`
+- `constants.js` 新增 `BOARD_TIPS`（五条命令各自的页脚提示）与 `PENDING_TEXT`
+- `#锄地技巧收录整合` 的正文仍在腾讯文档，图上标一枚「内容整理中」，**不假装做完**（`DOCS.tips.pending` 驱动）
+- `text.js` 的 `limitsText()` 改为从 `LIMITS` 生成，与图同源
+- 套件：`route-query` 删掉「占位图 + 文本」「tips 只回文本」两条，新增「五条总览都走 HTML 出图」「五条文本回退各带正文」「tips 的 pending 字段」「五条 view model 的分组结构」四条；`render-template` 新增「路线总览图五种版式都能渲染」
+- 文档：`模块-路线查询.md`（§1.4 / §1.5 / §3 / §5.3）、`架构.md`、`功能与命令.md`、`模块-出图与风格.md`（图片清单加一行）、`README.md` 同步
+
 # 0.5.2
 
 UI 全线换成 **Meta-Plugin 的主题**（用户指定以 `#meta帮助` 的代码样式为准），五个模板重做，旧的 miao layout 与分档缩放整体删除。

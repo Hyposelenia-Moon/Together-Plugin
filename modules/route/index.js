@@ -1,16 +1,15 @@
 /**
  * 路线模块的业务编排
  *
- * 这一层只做「取词条 → 找图 → 发图或回文本」：
+ * 这一层只做「取词条 → 出图 → 发图或回文本」：
  * 词条表在 `catalog.js`（唯一来源）、匹配规则在 `query.js`（纯函数）、
- * 文案在 `text.js`。`apps/route.js` 里每个 rule 只是转发到这里。
+ * 文案在 `text.js`、图片数据在 `view.js`。`apps/route.js` 里每个 rule 只是转发到这里。
  *
- * **路线图是静态图片，不走 HTML 渲染**（设计文档 §16.1）：
- * 图是别人画好的整张路线图，套模板反而失真；`segment.image` 直接发原图，
- * 省掉 puppeteer，也省掉 miao 资源依赖。
- *
- * **唯一例外是 `#锄地指令` 的菜单图**（`menu()`）：它不是路线图，是本插件
- * 自己画的索引页，和帮助图一样走 `components/render.js` 的模板链。
+ * **两种图，两条路**（设计文档 §16.1）：
+ *   - **词条路线图**是别人画好的静态图片，`segment.image` 直接发原图，
+ *     省掉 puppeteer，也省掉 miao 资源依赖（`query()` 走这条）
+ *   - **总览图与菜单图**是本插件自己画的索引页，走 `components/render.js` 的模板链
+ *     （`menu()` 与 `showBoard()` 走这条，0.6.0 起五条总览命令全部改走它）
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -22,7 +21,7 @@ import { BOARDS } from "./catalog.js"
 import { NEED_GROUP_TEXT } from "./constants.js"
 import { search } from "./query.js"
 import * as text from "./text.js"
-import { menuData } from "./view.js"
+import { boardData, menuData } from "./view.js"
 
 /** 图片根目录：`resources/route/`（`catalog.js` 里的路径都相对它） */
 const ROUTE_RES = path.join(pluginRoot, "resources", "route")
@@ -113,12 +112,19 @@ const BOARD_TEXT = {
   tips: () => text.tipsText(),
 }
 
-/** `#上限与刷新` / `#锄地挖矿指令` / `#单人采集指令` / `#萌新锄地指南` / `#锄地技巧收录整合` */
-export async function showBoard(ctx, key) {
+/**
+ * `#上限与刷新` / `#锄地挖矿指令` / `#单人采集指令` / `#萌新锄地指南` / `#锄地技巧收录整合`
+ *
+ * 0.6.0 起**五条全部是 HTML 出图**（`resources/route/board.html`），
+ * 正文（表格 / 词条胶囊 / 路线名解释 / 文档链接）全画在图上；
+ * 模板挂了回 `BOARD_TEXT` 的同源文本，不重试。
+ */
+export async function showBoard(ctx, e, key) {
   needGroup(ctx)
   const board = BOARDS[key]
   if (!board) throw new ValidationError(`没有这张总览图：${key}`)
-  return imagesOrText(ctx, board.images, BOARD_TEXT[key]?.() ?? `【${board.title}】${board.desc}`)
+  const data = () => boardData(key, { groupName: groupNameOf(e) })
+  return renderOrFallback(ctx, e, TPL.routeBoard, data, BOARD_TEXT[key]?.() ?? `【${board.title}】${board.desc}`)
 }
 
 /** 群名：与联机/生日同口径（事件里取，取不到就是「本群」） */

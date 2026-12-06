@@ -13,9 +13,10 @@
 import "./env.mjs"
 import fs from "node:fs"
 import path from "node:path"
-import { BOARDS, CATEGORIES, ENTRIES, entriesByRefresh, entriesOf, REFRESH } from "../modules/route/catalog.js"
-import { NEED_GROUP_TEXT } from "../modules/route/constants.js"
+import { BOARDS, CATEGORIES, ENTRIES, REFRESH, entriesByRefresh, entriesOf } from "../modules/route/catalog.js"
+import { NEED_GROUP_TEXT, PENDING_TEXT } from "../modules/route/constants.js"
 import { buildIndex, categoryTitleOf, normalize, search } from "../modules/route/query.js"
+import { boardData } from "../modules/route/view.js"
 import { createChecker, installFrameworkStubs, must, pluginRoot, same } from "./_helper.mjs"
 
 const { check, finish } = createChecker("路线查询")
@@ -190,25 +191,53 @@ check("菜单文本版：五条入口 + 九个分类都在，且带词条总数"
 
 /* ── 发图与降级 ─────────────────────────────────────── */
 
-await check("图不存在时发「占位图 + 同源文本」一条消息，不 return false", async () => {
-  const ctx = makeCtx()
-  const out = await route.showBoard(ctx, "limits")
-  must(out === true, "回文本也算处理了，应 return true")
-  must(ctx.sent.length === 1, `应回一条消息，实际 ${ctx.sent.length} 条`)
-  const msg = ctx.sent[0]
-  must(Array.isArray(msg) && msg.length === 2, `应是「占位图 + 文本」两段，实际 ${JSON.stringify(msg).slice(0, 80)}`)
-  must(msg[0]?.type === "image", "第一段应是占位图")
-  must(String(msg[0].file).includes("placeholder"), `占位图路径不对：${msg[0].file}`)
-  must(String(msg[1]).includes("上限"), `第二段应是对应的总览文本，实际：${String(msg[1]).slice(0, 40)}`)
+await check("五条总览命令都走 HTML 出图（渲染入口拿不到图时回同源文本）", async () => {
+  for (const key of ["limits", "mining", "gather", "starter", "tips"]) {
+    const ctx = makeCtx()
+    /** 桩里没有 `e.runtime`，`renderImage` 会记一条 error 日志并返回 null，于是回退文本 */
+    const out = await route.showBoard(ctx, { group_name: "测试群" }, key)
+    must(out === false, `${key} 没拿到图时应回退文本（return false 表示发的是文本）`)
+    must(ctx.sent.length === 1, `${key} 应回一条消息，实际 ${ctx.sent.length} 条`)
+    must(typeof ctx.sent[0] === "string", `${key} 回退的应是文本，实际 ${JSON.stringify(ctx.sent[0]).slice(0, 60)}`)
+    must(String(ctx.sent[0]).includes(BOARDS[key].title), `${key} 的文本回退里应有标题「${BOARDS[key].title}」`)
+  }
 })
 
-await check("#锄地技巧收录整合 设计上就没有图，只回文本（不挂占位图）", async () => {
-  const ctx = makeCtx()
-  const out = await route.showBoard(ctx, "tips")
-  must(out === true, "回文本也算处理了，应 return true")
-  must(ctx.sent.length === 1, `应回一条消息，实际 ${ctx.sent.length} 条`)
-  must(typeof ctx.sent[0] === "string", `没有图的命令不该挂占位图，实际：${JSON.stringify(ctx.sent[0]).slice(0, 60)}`)
-  must(ctx.sent[0].includes("https://"), "应带文档链接")
+await check("五条总览的文本回退各自带正文（不是一句空壳）", () => {
+  must(text.limitsText().includes("400 只"), "上限与刷新应带每日上限数值")
+  must(text.limitsText().includes("46 小时"), "上限与刷新应带特产刷新时间")
+  must(text.miningText().includes("丘丘人"), "挖矿指令应列出普通怪物词条")
+  must(text.gatherText().includes("霓裳花"), "单人采集应列出 46 小时特产")
+  must(text.starterText().includes("富矿"), "萌新指南应解释矿物路线名")
+  must(text.tipsText().includes("https://"), "技巧整合应带文档链接")
+})
+
+await check("#锄地技巧收录整合 的图上也标注「内容整理中」，不假装做完", () => {
+  const data = boardData("tips", { groupName: "测试群" })
+  must(data.pending === true, "技巧整合应标 pending")
+  same(data.pendingText, PENDING_TEXT)
+  must(data.summaryText.includes(PENDING_TEXT), `副标题应写「${PENDING_TEXT}」，实际：${data.summaryText}`)
+})
+
+await check("五条总览的 view model 都能组装出分组，且不串味", () => {
+  const limits = boardData("limits", { groupName: "测试群" })
+  same(limits.groups.map(g => g.kind), ["stats", "stats", "rows"])
+  must(limits.groups[0].rows.some(r => r.name === "精英怪" && r.value === "400 只"), "每日上限缺精英怪那行")
+
+  const mining = boardData("mining", { groupName: "测试群" })
+  same(mining.groups.map(g => g.kind), ["chips", "chips", "chips", "chips", "chips", "chips", "chips"])
+  const elite = mining.groups.find(g => g.title === "精英怪物")
+  must(elite.count === entriesOf("elite").length, `精英怪物条数不对：${elite.count}`)
+  must(elite.chips.every(c => c.title && !("note" in c)), "胶囊只该带标题，不该带备注")
+
+  const gather = boardData("gather", { groupName: "测试群" })
+  same(gather.groups.map(g => g.title), [...REFRESH.map(r => r.title), "常用料理路线"])
+
+  const starter = boardData("starter", { groupName: "测试群" })
+  same(starter.groups.map(g => g.kind), ["list", "list", "links"])
+  must(starter.groups[2].links[0].url.includes("https://"), "萌新指南应带腾讯文档链接")
+
+  must(boardData("不存在", {}) === null, "不认识的 key 应返回 null")
 })
 
 await check("#路线 <词条> 查到词条时发「占位图 + 文本」（图还没补）", async () => {
@@ -244,7 +273,7 @@ await check("私聊里拒绝，并说明要在群里用", async () => {
   const ctx = makeCtx({ groupId: "" })
   let err
   try {
-    await route.showBoard(ctx, "limits")
+    await route.showBoard(ctx, {}, "limits")
   } catch (e) {
     err = e
   }
@@ -259,20 +288,17 @@ check("占位图在位（缺图时靠它顶住，删了会退回纯文本）", (
   must(fs.statSync(file).size > 1024, "占位图体积过小，多半是坏图")
 })
 
-await check("图都到位时逐张核对（没图时跳过，图是最后一步补的）", () => {
+await check("词条图都到位时逐张核对（没图时跳过，图是最后一步补的）", () => {
   const root = path.join(pluginRoot, "resources", "route")
-  const boardImages = Object.values(BOARDS).flatMap((b) => b.images)
+  /** 0.6.0 起总览命令不再有静态图，这里只剩 151 条词条图 */
   const entryImages = ENTRIES.flatMap((e) => e.images)
-  const present = [...boardImages, ...entryImages].filter((rel) => fs.existsSync(path.join(root, rel)))
+  const present = entryImages.filter((rel) => fs.existsSync(path.join(root, rel)))
 
   if (!present.length) {
-    console.log("  （resources/route/img/ 还没有图，跳过逐张核对）")
+    console.log("  （resources/route/img/ 还没有词条图，跳过逐张核对）")
     return
   }
-  must(
-    present.length === boardImages.length + entryImages.length,
-    `图只补了一部分：${present.length} / ${boardImages.length + entryImages.length}`,
-  )
+  must(present.length === entryImages.length, `图只补了一部分：${present.length} / ${entryImages.length}`)
   for (const rel of present) {
     const size = fs.statSync(path.join(root, rel)).size
     must(size > 1024, `${rel} 体积只有 ${size} 字节，多半是坏图`)
