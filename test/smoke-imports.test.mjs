@@ -115,6 +115,7 @@ check("每条 ready 命令的正则都能匹配自己的示例串", () => {
     coopJoin: "#上车",
     coopLeave: "#下车 1",
     routeQuery: "#路线 丘丘人",
+    routeMenu: "#锄地指令",
     routeLimits: "#上限与刷新",
     routeMining: "#锄地挖矿指令",
     routeGather: "#单人采集指令",
@@ -162,9 +163,16 @@ check("#路线 与 #路线开关 各走各的（前者必须整串匹配）", ()
 })
 
 check("路线模块的命令互不吃（`#路线` 不会接走五条总览命令）", () => {
-  for (const msg of ["#上限与刷新", "#锄地挖矿指令", "#单人采集指令", "#萌新锄地指南", "#锄地技巧收录整合"]) {
+  for (const msg of ["#锄地指令", "#上限与刷新", "#锄地挖矿指令", "#单人采集指令", "#萌新锄地指南", "#锄地技巧收录整合"]) {
     must(!REG.routeQuery.test(msg), `#路线 的正则不该匹配「${msg}」`)
   }
+})
+
+check("#锄地指令 与 #锄地挖矿指令 各走各的（都靠 `$` 锚定区分）", () => {
+  must(REG.routeMenu.test("#锄地指令"), "#锄地指令 应匹配")
+  must(!REG.routeMenu.test("#锄地挖矿指令"), "#锄地指令 不该匹配 #锄地挖矿指令")
+  must(REG.routeMining.test("#锄地挖矿指令"), "#锄地挖矿指令 应匹配")
+  must(!REG.routeMining.test("#锄地指令"), "#锄地挖矿指令 不该匹配 #锄地指令")
 })
 
 check("四个模块都在 MODULES 里，且每个模块的开关命令都 ready", () => {

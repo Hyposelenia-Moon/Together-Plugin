@@ -8,19 +8,33 @@
  * **路线图是静态图片，不走 HTML 渲染**（设计文档 §16.1）：
  * 图是别人画好的整张路线图，套模板反而失真；`segment.image` 直接发原图，
  * 省掉 puppeteer，也省掉 miao 资源依赖。
+ *
+ * **唯一例外是 `#锄地指令` 的菜单图**（`menu()`）：它不是路线图，是本插件
+ * 自己画的索引页，和帮助图一样走 `components/render.js` 的模板链。
  */
 import fs from "node:fs"
 import path from "node:path"
 import { ValidationError } from "../../components/base.js"
 import { pluginRoot } from "../../components/constants.js"
 import { log } from "../../components/logger.js"
+import { TPL, renderOrFallback } from "../../components/render.js"
 import { BOARDS } from "./catalog.js"
 import { NEED_GROUP_TEXT } from "./constants.js"
 import { search } from "./query.js"
 import * as text from "./text.js"
+import { menuData } from "./view.js"
 
 /** 图片根目录：`resources/route/`（`catalog.js` 里的路径都相对它） */
 const ROUTE_RES = path.join(pluginRoot, "resources", "route")
+
+/**
+ * 通用占位图
+ *
+ * 真图还没补上时顶在消息最前面，后面跟同源文本：群里至少能看到「这张图在做什么、
+ * 图还没做」，而不是只剩一段裸文字。真图补进 `img/<分类>/<id>.jpg` 后自动生效，
+ * 不需要改词条表 —— 判断依据是**文件在不在**，不是词条里写了什么。
+ */
+const PLACEHOLDER = "img/placeholder.png"
 
 /**
  * 相对路径 → 图片消息段
@@ -57,18 +71,30 @@ async function reply(ctx, msg) {
 }
 
 /**
- * 有图发图、没图回文本
+ * 有图发图、没图发「占位图 + 同源文本」
  *
  * **不重试**（与出图口径一致，设计文档 D7）：图发不出去就回同源文本，
- * 重试会让群里出现两张图。图片还没补上的阶段走的就是文本分支。
+ * 重试会让群里出现两张图。
+ *
+ * 三种情况分开：
+ * - `rels` 为空 → **设计上就没有图**（`#锄地技巧收录整合` 只有文档链接），只回文本，不挂占位图
+ * - `rels` 有值但文件都不在 → 图**还没做出来**，发「占位图 + 文本」一条消息
+ * - 图发出去了但失败 → 退回占位 + 文本，别让这条消息彻底没了
+ *
+ * 占位图和文本合成**一条**消息发（`OneBotv11.js` 的 `makeMsg` 支持数组里混排图片段与文本段），
+ * 这样群里既看得到「这张图待补」，也看得到分类、备注、别名这些正文信息。
  */
 async function imagesOrText(ctx, rels, fallbackText) {
+  if (!(rels ?? []).length) return reply(ctx, fallbackText)
+
   const images = imagesOf(rels)
   if (images.length) {
-    const ok = await reply(ctx, images.length === 1 ? images : images)
+    const ok = await reply(ctx, images)
     if (ok) return true
+    /** 真图发不出去：退回占位 + 文本，别让这条消息彻底没了 */
   }
-  return reply(ctx, fallbackText)
+  const placeholder = imageOf(PLACEHOLDER)
+  return reply(ctx, placeholder ? [placeholder, fallbackText] : fallbackText)
 }
 
 /** 群号，私聊直接拒绝（与联机/生日同口径：路线图是给群里发的） */
@@ -93,6 +119,23 @@ export async function showBoard(ctx, key) {
   const board = BOARDS[key]
   if (!board) throw new ValidationError(`没有这张总览图：${key}`)
   return imagesOrText(ctx, board.images, BOARD_TEXT[key]?.() ?? `【${board.title}】${board.desc}`)
+}
+
+/** 群名：与联机/生日同口径（事件里取，取不到就是「本群」） */
+const groupNameOf = e => String(e?.group_name ?? e?.group?.name ?? "").trim() || "本群"
+
+/**
+ * `#锄地指令`：菜单图（五条入口 + 九个分类）
+ *
+ * 这是路线模块里**唯一走 HTML 渲染**的命令：图是本插件画的索引页，
+ * 不是别人画好的路线图，所以和帮助图一样用模板出图，模板挂了回 `menuText()`。
+ *
+ * 与 `showBoard()` 的区别只在这一点 —— 那边是静态 PNG，这边是渲染图。
+ */
+export async function menu(ctx, e) {
+  needGroup(ctx)
+  const data = () => menuData({ groupName: groupNameOf(e) })
+  return renderOrFallback(ctx, e, TPL.route, data, text.menuText())
 }
 
 /** `#路线`：不带参数时的引导 */

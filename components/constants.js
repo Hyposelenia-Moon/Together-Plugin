@@ -80,6 +80,8 @@ export const TPL_SCALE = {
   birthday: 1.4,
   /** 周报版心 750px，内容比贺卡密（四格数字 + 榜 + 24 根柱 + 片段），取 1.4 */
   report: 1.4,
+  /** 路线菜单版心 830px，五张入口卡 + 九行分类，密度接近帮助页，取 1.3 */
+  route: 1.3,
 }
 
 /**
@@ -160,6 +162,17 @@ export const COMMANDS = [
     desc: "退出队伍；不编号时退自己所在的唯一一队",
   },
   {
+    key: "routeMenu",
+    module: "route",
+    cmd: "#锄地指令",
+    app: "route",
+    who: "所有人",
+    out: "图 / 文本",
+    ready: true,
+    reg: /^#锄地指令$/,
+    desc: "五条入口与词条分类的总菜单",
+  },
+  {
     key: "routeQuery",
     module: "route",
     cmd: "#路线 <词条>",
@@ -180,6 +193,8 @@ export const COMMANDS = [
     who: "所有人",
     out: "图 / 文本",
     ready: true,
+    /** 三级入口：从 #锄地指令 的菜单图进来，不占总帮助页的位置 */
+    help: false,
     reg: /^#上限与刷新$/,
     desc: "每日获取上限、背包上限与材料刷新时间",
   },
@@ -191,6 +206,7 @@ export const COMMANDS = [
     who: "所有人",
     out: "图 / 文本",
     ready: true,
+    help: false,
     reg: /^#锄地挖矿指令$/,
     desc: "怪物、肉类、矿物的全部可查词条",
   },
@@ -202,6 +218,7 @@ export const COMMANDS = [
     who: "所有人",
     out: "图 / 文本",
     ready: true,
+    help: false,
     reg: /^#单人采集指令$/,
     desc: "按刷新周期排列的单人采集物",
   },
@@ -213,6 +230,7 @@ export const COMMANDS = [
     who: "所有人",
     out: "图 / 文本",
     ready: true,
+    help: false,
     reg: /^#萌新锄地指南$/,
     desc: "路线名（-6 / +6V2 / 6+2 / 小怪a / 禁传 / 富矿 / 速矿）的含义",
   },
@@ -224,6 +242,7 @@ export const COMMANDS = [
     who: "所有人",
     out: "文本",
     ready: true,
+    help: false,
     reg: /^#锄地技巧收录整合$/,
     desc: "锄地技巧与冷知识合集的文档链接",
   },

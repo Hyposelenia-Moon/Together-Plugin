@@ -15,6 +15,7 @@ import { COMMANDS } from "../components/constants.js"
 import { boardData } from "../modules/coop/view.js"
 import { cardData } from "../modules/birthday/view.js"
 import { weeklyData } from "../modules/report/view.js"
+import { menuData } from "../modules/route/view.js"
 import { helpData, helpText } from "../resources/help/help-cfg.js"
 import { createChecker, must, pluginRoot, readText } from "./_helper.mjs"
 
@@ -111,6 +112,7 @@ const DATA = {
     topN: 5,
     now: 1_800_000_000_000,
   }),
+  "route/menu": () => menuData({ groupName: "测试群" }),
 }
 
 /**
@@ -270,17 +272,18 @@ check("每条命令都落在正确的帮助分组里（没被兜底规则吞掉�
     "#生日开关": "生日与周年",
     "#组队开关": "联机",
     "#路线开关": "路线查询",
-    "#上限与刷新": "路线查询",
-    "#锄地挖矿指令": "路线查询",
-    "#单人采集指令": "路线查询",
-    "#萌新锄地指南": "路线查询",
-    "#锄地技巧收录整合": "路线查询",
+    "#锄地指令": "路线查询",
   }
   for (const [title, group] of Object.entries(expect)) {
     must(where[title] === group, `「${title}」应在「${group}」分组，实际在「${where[title] ?? "（缺失）"}」`)
   }
-  /** 词条查询是三级入口，帮助页里不该出现（命令本身照常可用） */
-  must(!where["#路线 <词条>"], "「#路线 <词条>」不该出现在帮助页（help: false）")
+  /**
+   * 路线模块走三级结构：帮助页只留 `#锄地指令` 与 `#路线开关`，
+   * 五条入口收进 `#锄地指令` 的菜单图，词条查询再往下一级（都是 `help: false`）。
+   */
+  for (const title of ["#路线 <词条>", "#上限与刷新", "#锄地挖矿指令", "#单人采集指令", "#萌新锄地指南", "#锄地技巧收录整合"]) {
+    must(!where[title], `「${title}」不该出现在帮助页（help: false）`)
+  }
 })
 
 check("公共兜底样式（base.css）具备基本可读性", () => {

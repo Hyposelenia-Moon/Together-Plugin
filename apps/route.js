@@ -20,10 +20,12 @@ export class TogetherRoute extends AppBase {
       priority: PRIORITY,
       /**
        * 顺序即匹配顺序：`#路线 <词条>` 放最前，但它以 `#路线` 开头，
-       * 不会吃掉下面五条（那五条开头是 `#上限`/`#锄地`/`#单人`/`#萌新`）。
+       * 不会吃掉下面几条（那几条开头是 `#上限`/`#锄地`/`#单人`/`#萌新`）。
+       * `#锄地指令` 与 `#锄地挖矿指令` 同以 `#锄地` 开头，靠正则的 `$` 锚定区分。
        */
       rule: [
         { reg: REG.routeQuery, fnc: "routeQuery" },
+        { reg: REG.routeMenu, fnc: "routeMenu" },
         { reg: REG.routeLimits, fnc: "routeLimits" },
         { reg: REG.routeMining, fnc: "routeMining" },
         { reg: REG.routeGather, fnc: "routeGather" },
@@ -46,6 +48,12 @@ export class TogetherRoute extends AppBase {
       if (arg.trim()) return route.query(this, arg)
       return route.guide(this)
     })
+  }
+
+  /** `#锄地指令`：菜单图（五条入口 + 词条分类） */
+  async routeMenu() {
+    if (!this.enabled()) return false
+    return this.safe(async () => route.menu(this, this.e))
   }
 
   async routeLimits() {

@@ -8,8 +8,8 @@
  *
  * 只拼字符串，不做 IO、不看配置，方便直接断言。
  */
-import { DOCS, entriesByRefresh, entriesOf, REFRESH } from "./catalog.js"
-import { CATALOG_CMD, MISSING_IMAGE_TEXT, QUERY_TIP } from "./constants.js"
+import { BOARDS, CATEGORIES, DOCS, ENTRIES, entriesByRefresh, entriesOf, REFRESH } from "./catalog.js"
+import { CATALOG_CMD, MENU_CMD, MENU_TIP, MISSING_IMAGE_TEXT, QUERY_TIP } from "./constants.js"
 import { categoryTitleOf } from "./query.js"
 
 /** 查询到词条时的正文（图片之外的补充信息） */
@@ -44,7 +44,23 @@ export function notFoundText(query) {
 
 /** 空查询（只发了 `#路线`） */
 export function emptyQueryText() {
-  return ["想查哪条路线？", "例：#路线 丘丘人、#路线 霓裳花、#路线 -6", `全部词条发 ${CATALOG_CMD}~`].join("\n")
+  return ["想查哪条路线？", "例：#路线 丘丘人、#路线 霓裳花、#路线 -6", `全部入口与分类发 ${MENU_CMD}~`].join("\n")
+}
+
+/** `#锄地指令` 的文本版：五条入口 + 九个分类（菜单图挂了就发它） */
+export function menuText() {
+  const lines = ["【锄地指令】", ""]
+  lines.push("— 五条入口 —")
+  for (const key of ["limits", "mining", "gather", "starter", "tips"]) {
+    const board = BOARDS[key]
+    lines.push(`#${board.title}　${board.desc}`)
+  }
+  lines.push("", "— 词条分类 —")
+  for (const category of CATEGORIES) {
+    lines.push(`${category.title}（${entriesOf(category.id).length}）　${category.desc}`)
+  }
+  lines.push("", `共 ${ENTRIES.length} 条词条`, MENU_TIP)
+  return lines.join("\n")
 }
 
 /** 一条命令的文本版：标题 + 说明 + 词条清单 */

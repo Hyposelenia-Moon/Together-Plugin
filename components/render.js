@@ -28,6 +28,8 @@ export const TPL = {
   coop: "coop/board",
   birthday: "birthday/card",
   report: "report/weekly",
+  /** 路线菜单：五条入口 + 词条分类（0.5.1 起，`#锄地指令` 用它） */
+  route: "route/menu",
 }
 
 /** 模板文件是否存在（测试与降级判断用，不触发渲染） */

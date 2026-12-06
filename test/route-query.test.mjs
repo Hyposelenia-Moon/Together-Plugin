@@ -180,22 +180,45 @@ check("总览文本版都有内容，且带上了查询入口", () => {
   must(text.tipsText().includes("https://"), "技巧整合应带文档链接")
 })
 
+check("菜单文本版：五条入口 + 九个分类都在，且带词条总数", () => {
+  const body = text.menuText()
+  for (const board of Object.values(BOARDS)) must(body.includes(`#${board.title}`), `菜单文本里没有「#${board.title}」`)
+  for (const category of CATEGORIES) must(body.includes(category.title), `菜单文本里没有分类「${category.title}」`)
+  must(body.includes(String(ENTRIES.length)), `菜单文本应带上词条总数 ${ENTRIES.length}`)
+  must(body.includes("#路线"), "菜单文本应给出查词条的方式")
+})
+
 /* ── 发图与降级 ─────────────────────────────────────── */
 
-await check("图不存在时回同源文本，不 return false", async () => {
+await check("图不存在时发「占位图 + 同源文本」一条消息，不 return false", async () => {
   const ctx = makeCtx()
   const out = await route.showBoard(ctx, "limits")
   must(out === true, "回文本也算处理了，应 return true")
   must(ctx.sent.length === 1, `应回一条消息，实际 ${ctx.sent.length} 条`)
-  must(String(ctx.sent[0]).includes("上限"), `回退文本应是对应的总览，实际：${String(ctx.sent[0]).slice(0, 40)}`)
+  const msg = ctx.sent[0]
+  must(Array.isArray(msg) && msg.length === 2, `应是「占位图 + 文本」两段，实际 ${JSON.stringify(msg).slice(0, 80)}`)
+  must(msg[0]?.type === "image", "第一段应是占位图")
+  must(String(msg[0].file).includes("placeholder"), `占位图路径不对：${msg[0].file}`)
+  must(String(msg[1]).includes("上限"), `第二段应是对应的总览文本，实际：${String(msg[1]).slice(0, 40)}`)
 })
 
-await check("#路线 <词条> 查到词条时回文本（图还没补）", async () => {
+await check("#锄地技巧收录整合 设计上就没有图，只回文本（不挂占位图）", async () => {
+  const ctx = makeCtx()
+  const out = await route.showBoard(ctx, "tips")
+  must(out === true, "回文本也算处理了，应 return true")
+  must(ctx.sent.length === 1, `应回一条消息，实际 ${ctx.sent.length} 条`)
+  must(typeof ctx.sent[0] === "string", `没有图的命令不该挂占位图，实际：${JSON.stringify(ctx.sent[0]).slice(0, 60)}`)
+  must(ctx.sent[0].includes("https://"), "应带文档链接")
+})
+
+await check("#路线 <词条> 查到词条时发「占位图 + 文本」（图还没补）", async () => {
   const ctx = makeCtx()
   const out = await route.query(ctx, "丘丘人")
   must(out === true, "查到词条应 return true")
   must(ctx.sent.length === 1, `应回一条消息，实际 ${ctx.sent.length} 条`)
-  must(String(ctx.sent[0]).includes("丘丘人"), `应回显词条名，实际：${String(ctx.sent[0]).slice(0, 40)}`)
+  const msg = ctx.sent[0]
+  must(Array.isArray(msg) && msg[0]?.type === "image", "第一段应是占位图")
+  must(String(msg[1]).includes("丘丘人"), `应回显词条名，实际：${String(msg[1]).slice(0, 40)}`)
 })
 
 await check("#路线 不带词条给引导，词条不存在回没找到", async () => {
@@ -228,6 +251,12 @@ await check("私聊里拒绝，并说明要在群里用", async () => {
   must(err, "私聊应抛 ValidationError")
   same(err.message, NEED_GROUP_TEXT)
   must(ctx.sent.length === 0, "抛错时不该自己发消息（交给 app 的 safe()）")
+})
+
+check("占位图在位（缺图时靠它顶住，删了会退回纯文本）", () => {
+  const file = path.join(pluginRoot, "resources", "route", "img", "placeholder.png")
+  must(fs.existsSync(file), "resources/route/img/placeholder.png 不见了")
+  must(fs.statSync(file).size > 1024, "占位图体积过小，多半是坏图")
 })
 
 await check("图都到位时逐张核对（没图时跳过，图是最后一步补的）", () => {

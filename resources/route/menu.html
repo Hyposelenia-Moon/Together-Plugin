@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{title}}</title>
+  {{if miaoReady}}
+  <link rel="preload" href="{{fontBody}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontNumber}}" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="{{fontDisplay}}" as="font" type="font/woff" crossorigin />
+  {{/if}}
+  <link rel="stylesheet" type="text/css" href="{{cssHref}}" />
+  <style>
+    /* 菜单图版心 830px（与帮助图同宽，两张图在群里并排看是一套） */
+    body,
+    .container {
+      width: 830px;
+    }
+    body {
+      background-color: #0d1117;
+    }
+    .container {
+      padding-bottom: 0;
+    }
+    .head-box {
+      margin-top: 40px;
+    }
+    .head-box .title {
+      font-size: 50px;
+    }
+    .head-box .label span {
+      color: #d3bc8e;
+    }
+    .cont {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      /* 斑马行是整宽的背景块，不裁一下会顶出圆角 */
+      overflow: hidden;
+    }
+    .cont-title {
+      border-left: 4px solid #d3bc8e;
+    }
+    .cont-title span {
+      font-size: 13px;
+    }
+
+    /* ---- 五条入口：一行一条，命令名金色，说明灰字 ---- */
+    .entry {
+      padding: 11px 20px;
+      line-height: 1.5;
+    }
+    .entry:nth-child(even) {
+      background: rgba(0, 0, 0, 0.4);
+    }
+    .entry:nth-child(odd) {
+      background: rgba(50, 50, 50, 0.4);
+    }
+    .entry .cmd {
+      font-size: 19px;
+      font-weight: 700;
+      color: #d3bc8e;
+    }
+    .entry .desc {
+      margin-left: 10px;
+      font-size: 14px;
+      color: #eee;
+    }
+    .entry .out {
+      float: right;
+      font-size: 13px;
+      color: #888;
+    }
+
+    /* ---- 九个分类：三列网格，每格「分类名 + 词条数」 ---- */
+    .cat-grid {
+      display: flex;
+      flex-wrap: wrap;
+      background: rgba(0, 0, 0, 0.5);
+    }
+    .cat-cell {
+      flex: 0 0 33.3333%;
+      box-sizing: border-box;
+      padding: 12px 16px;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .cat-cell:nth-child(3n) {
+      border-right: none;
+    }
+    .cat-cell .name {
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .cat-cell .count {
+      margin-left: 6px;
+      font-family: {{fontNumber}};
+      font-size: 15px;
+      color: #d3bc8e;
+    }
+    .cat-cell .note {
+      margin-top: 3px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #aaa;
+    }
+
+    .notice {
+      color: #888;
+      font-size: 13px;
+      text-align: right;
+      padding: 12px 5px 5px;
+    }
+  </style>
+</head>
+<body class="elem-{{elem}} default-mode" {{sys.scale}}>
+  <div class="container elem-bg" id="container">
+    <div class="head-box">
+      <div class="title">{{title}}
+        <div class="label">{{groupName}} · <span>{{summaryText}}</span></div>
+      </div>
+    </div>
+
+    <div class="cont">
+      <div class="cont-title">五条入口<span>发命令直接出图</span></div>      {{each entries item}}
+      <div class="entry">
+        <span class="out">{{item.out}}</span>
+        <span class="cmd">{{item.cmd}}</span>
+        <span class="desc">{{item.desc}}</span>
+      </div>
+      {{/each}}
+    </div>
+
+    <div class="cont">
+      <div class="cont-title">词条分类<span>共 {{categories.length}} 类</span></div>
+      <div class="cat-grid">
+        {{each categories item}}
+        <div class="cat-cell">
+          <div><span class="name">{{item.title}}</span><span class="count">{{item.count}}</span></div>
+          <div class="note">{{item.desc}}</div>
+        </div>
+        {{/each}}
+      </div>
+    </div>
+
+    <div class="notice">{{tip}}</div>    <div class="copyright">Created By {{yunzaiName}} <span class="version">{{yunzaiVersion}}</span> &amp; Together-Plugin <span class="version">{{version}}</span></div>
+  </div>
+</body>
+</html>
