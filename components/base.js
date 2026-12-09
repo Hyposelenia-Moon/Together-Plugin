@@ -38,12 +38,34 @@ export class AppBase extends PluginBase {
   }
 
   /**
+   * 这条消息是不是发给别人的
+   *
+   * 群里的 `@某个别的 bot  /上限与刷新` 在框架 `dealText()`（配置 `bot["/→#"]`）里
+   * 会把开头的 `/` 换成 `#`，`e.msg` 于是变成 `#上限与刷新` —— 与本插件自己的命令一字不差，
+   * 于是本插件抢先应答了发给别人的消息（路线查询 bot 的用法正是「@它 + `/命令`」）。
+   *
+   * 框架在 `lib/plugins/loader.js` 的 `dealEvent()` 里把「@了别人」记在 `e.at`、
+   * 把「@了本 bot」记在 `e.atBot`，这里据此判断：@ 的不是本 bot 就整条放行，
+   * 让消息继续交给被 @ 的那个插件。
+   */
+  get forOther() {
+    const e = this.e
+    if (!e || e.atBot) return false
+    const at = Array.isArray(e.at) ? e.at.filter(Boolean).join(",") : e.at
+    const target = String(at ?? "").trim()
+    if (!target) return false
+    return target !== String(e.self_id ?? "")
+  }
+
+  /**
    * 包一层错误处理
    *
    * 业务错误（ValidationError）只回一句话，不打堆栈；
    * 其余异常记 error 日志并回一句「出错了」，避免群里刷屏。
    */
   async safe(fn) {
+    /** 发给别的 bot / 别人的消息一律不接（见 `forOther`），返回 false 让框架继续派发 */
+    if (this.forOther) return false
     try {
       return await fn()
     } catch (err) {
