@@ -18,6 +18,16 @@ import { BOARD_TIPS, MENU_TIP, PENDING_TEXT } from "./constants.js"
 const BOARD_KEYS = ["limits", "mining", "gather", "starter", "tips"]
 
 /**
+ * `#单人采集指令` 图上真正画出来的条目数
+ *
+ * 分组按 `refresh` 过滤（**跨分类**），所以 `12h` 组里会带上 4 条肉类
+ * （兽肉 / 禽肉 / 鱼肉 / 神秘肉），比 `entriesOf("gather")` 多 4 条。
+ * 菜单的「N 条词条」与图上副标题都走这一个数，别再各处手算 `entriesOf(...)`。
+ */
+const gatherEntryCount = () =>
+  REFRESH.reduce((n, refresh) => n + entriesByRefresh(refresh.id).length, 0) + entriesOf("cook").length
+
+/**
  * 菜单右侧那列「输出形态」
  *
  * 0.6.0 起五条**全部是 HTML 图**，所以这里不再写「图 / 文本」，
@@ -26,7 +36,7 @@ const BOARD_KEYS = ["limits", "mining", "gather", "starter", "tips"]
 const OUTPUT_HINT = {
   limits: "3 张表",
   mining: `${["mora", "monster", "elite", "combo", "meat", "ore", "data"].reduce((n, id) => n + entriesOf(id).length, 0)} 条词条`,
-  gather: `${entriesOf("gather").length + entriesOf("cook").length} 条词条`,
+  gather: `${gatherEntryCount()} 条词条`,
   starter: `${entriesOf("mora").length} 条路线 + 文档`,
   tips: "文档链接",
 }
@@ -145,7 +155,7 @@ const SUMMARY = {
     const ids = ["mora", "monster", "elite", "combo", "meat", "ore", "data"]
     return `${ids.length} 组 · 共 ${ids.reduce((n, id) => n + entriesOf(id).length, 0)} 条词条`
   },
-  gather: () => `${REFRESH.length + 1} 组 · 共 ${entriesOf("gather").length + entriesOf("cook").length} 条词条`,
+  gather: () => `${REFRESH.length + 1} 组 · 共 ${gatherEntryCount()} 条词条`,
   starter: () => `${entriesOf("mora").length} 条摩拉路线 · 2 条矿物路线`,
   tips: () => DOCS.tips.pending ? PENDING_TEXT : `${DOCS.tips.links.length} 份文档`,
 }

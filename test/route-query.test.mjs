@@ -74,9 +74,16 @@ check("词条表：别名不跨词条撞车（撞了会让查询命中错图）"
   must(clashes.length === 0, `别名撞车：${clashes.join("、")}`)
 })
 
-check("词条表：图片路径是 img/<分类>/<id>.jpg（约定即文件名）", () => {
-  const bad = ENTRIES.filter(e => !same(e.images, [`img/${e.category}/${e.id}.jpg`])).map(e => e.id)
+check("词条表：图片路径是 img/<分类>/<id>.jpg，多图按 -2/-3 后缀", () => {
+  /** 与 `catalog.js` 的 `imagePaths()` 同一套约定：第 n 张是 `-n` 后缀 */
+  const expectedImages = entry => {
+    const base = `img/${entry.category}/${entry.id}`
+    if (entry.images.length <= 1) return [`${base}.jpg`]
+    return Array.from({ length: entry.images.length }, (_, i) => (i === 0 ? `${base}.jpg` : `${base}-${i + 1}.jpg`))
+  }
+  const bad = ENTRIES.filter(e => !same(e.images, expectedImages(e))).map(e => e.id)
   must(bad.length === 0, `这些词条的图片路径不符合约定：${bad.join("、")}`)
+  must(ENTRIES.every(e => e.images.length <= 5), "单条词条超过 5 张图，先确认真要一次发这么多")
 })
 
 check("分类取词条：每类都能取到，且加起来等于总表", () => {

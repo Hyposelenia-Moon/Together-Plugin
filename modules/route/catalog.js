@@ -3,7 +3,7 @@
  *
  * 查询（`query.js`）、文本回退（`text.js`）、总览命令（`index.js`）与
  * `test/route-query.test.mjs` 都读这一份。加词条只改这里 + 往
- * `resources/route/img/<category>/<id>.jpg` 放一张图。
+ * `resources/route/img/<category>/<id>.jpg` 放图（多图见 `imagePaths()`）。
  *
  * 词条字段：
  *   id       唯一键，也是图片文件名（`img/<category>/<id>.jpg`）
@@ -13,7 +13,7 @@
  *   sub      子分类（只有怪物类用：摩拉 / 普通 / 精英 / 综合）
  *   refresh  刷新周期（采集物用），见 REFRESH
  *   note     备注，总览图与文本回退会带出来
- *   images   图片路径，相对 `resources/route/`
+ *   images   图片路径，相对 `resources/route/`；多图按 `-2` / `-3` 后缀排
  *
  * **图片不在这里校验**：`route-query` 套件只在 `resources/route/img/`
  * 存在时逐张核对，没图时整段跳过 —— 图片是最后一步补的。
@@ -149,13 +149,29 @@ export const DOCS = {
 }
 
 /**
- * 建词条：`[id, title, aliases?, note?, refresh?]` → 完整对象
+ * 一条词条的图片路径
+ *
+ * 单图就是 `img/<分类>/<id>.jpg`；多图按 `-2` / `-3` 后缀往后排
+ * （`小怪a` 两张：路线地图 + 传送指示；`禁传` 两张：V4.7 + 6.5 版）。
+ *
+ * **发图时仍然只看「文件在不在」**：缺哪张跳过哪张，一张都没有就走
+ * 「占位图 + 同源文本」。所以补图不需要改这里的张数以外的任何东西。
+ */
+const imagePaths = (category, id, shots = 1) => {
+  const base = `img/${category}/${id}`
+  const total = Math.max(1, Math.trunc(Number(shots) || 1))
+  if (total === 1) return [`${base}.jpg`]
+  return Array.from({ length: total }, (_, i) => (i === 0 ? `${base}.jpg` : `${base}-${i + 1}.jpg`))
+}
+
+/**
+ * 建词条：`[id, title, aliases?, note?, refresh?, shots?]` → 完整对象
  *
  * 第五段 `refresh` 只给肉类那几条用（同一个分类里刷新周期不一样），
- * 其余分类整批传 `options.refresh`。
+ * 其余分类整批传 `options.refresh`；第六段 `shots` 是图片张数，默认 1。
  */
 const build = (category, rows, { sub = "", refresh = "" } = {}) =>
-  rows.map(([id, title, aliases = [], note = "", ownRefresh = ""]) => ({
+  rows.map(([id, title, aliases = [], note = "", ownRefresh = "", shots = 1]) => ({
     id,
     title,
     category,
@@ -163,7 +179,7 @@ const build = (category, rows, { sub = "", refresh = "" } = {}) =>
     refresh: ownRefresh || refresh,
     aliases,
     note,
-    images: [`img/${category}/${id}.jpg`],
+    images: imagePaths(category, id, shots),
   }))
 
 /** 摩拉路线（`#萌新锄地指南` 的文字版就是这五条的 note） */
@@ -171,8 +187,10 @@ const MORA = build("mora", [
   ["mora-6", "-6", ["减6", "摩拉-6"], "上限型精英怪锄地路线【效率最高 收益平衡 入门推荐】"],
   ["mora-6v2", "+6V2", ["6v2", "加6v2", "+6v2"], "上限型精英怪锄地路线【收益和难度最高 萌新慎入】"],
   ["mora-6plus2", "6+2", ["6加2"], "上限型精英怪路线【收益和效率中等 不推荐萌新尝试】"],
-  ["mora-xiaoguai-a", "小怪a", ["小怪A"], "上限型非精英怪锄地路线A【理论上限最快 时间长】"],
-  ["mora-jinzhuan", "禁传", ["禁传送"], "禁止传送的一种娱乐玩法【非常不推荐萌新尝试】"],
+  /** 两张：路线地图 + 传送指示 */
+  ["mora-xiaoguai-a", "小怪a", ["小怪A"], "上限型非精英怪锄地路线A【理论上限最快 时间长】", "", 2],
+  /** 两张：V4.7 + 6.5 版；「传奇原海」不并进来，它是独立的 `传原` 词条 */
+  ["mora-jinzhuan", "禁传", ["禁传送"], "禁止传送的一种娱乐玩法【非常不推荐萌新尝试】", "", 2],
 ])
 
 /** 普通怪物（每日上限 2000 只） */
