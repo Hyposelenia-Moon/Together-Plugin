@@ -75,6 +75,18 @@
       color: var(--muted-2);
     }
 
+    /* ── 页面顶部指引行：三条「下一步发什么」，弱化但不隐形 ── */
+    .hint-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 20px;
+      margin-top: 10px;
+    }
+    .hint-item {
+      font-size: 16px;
+      color: var(--muted);
+    }
+
     /* ── 数值格子：列数由 group.cols 决定 ── */
     .stat-grid {
       grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
@@ -220,6 +232,11 @@
           <div class="game-name">Together-Plugin · 路线查询</div>
           <div class="title">{{title}}{{if pending}}<span class="pending-tag">{{pendingText}}</span>{{/if}}</div>
           <div class="subtitle">{{groupName}} · {{summaryText}}</div>
+          {{if hint.length}}
+          <div class="hint-row">
+            {{each hint line}}<span class="hint-item">{{line}}</span>{{/each}}
+          </div>
+          {{/if}}
         </div>
       </div>
 

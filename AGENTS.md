@@ -44,11 +44,11 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `catalog.js` | **唯一数据源**：`CATEGORIES` 9 类 / `REFRESH` 5 类 / `BOARDS` 5 张总览 / `LIMITS` 3 张表 / `DOCS` 两条外链 / `ENTRIES` 151 条；加词条只改这里 |
+| `catalog.js` | **唯一数据源**：`CATEGORIES` 9 类 / `REFRESH` 5 类 / `BOARDS` 5 张总览 / `LIMITS` 5 张表 / `DOCS` 两条外链 / `ENTRIES` 158 条；加词条只改这里 |
 | `query.js` | 匹配，**纯函数**：`normalize` / `buildIndex` / `search` 五级降级（标题精确 → 别名精确 → 唯一包含 → 多命中 → 没找到） |
 | `text.js` | 词条文本、候选列表、五张总览的文本回退，所有面向用户的句子都在这里 |
 | `view.js` | 两张图的 view model：`menuData()`（菜单）+ `boardData(key)`（五条总览），只组装数据不拼 HTML |
-| `constants.js` | 固定文案（`NEED_GROUP_TEXT` / `MISSING_IMAGE_TEXT` / `QUERY_TIP` / `CATALOG_CMD` / `BOARD_TIPS` / `PENDING_TEXT`） |
+| `constants.js` | 固定文案（`NEED_GROUP_TEXT` / `MISSING_IMAGE_TEXT` / `QUERY_TIP` / `CATALOG_CMD` / `BOARD_TIPS` / `BOARD_HINTS` / `PENDING_TEXT`） |
 | `index.js` | 业务编排：命令入口 + 发图，唯一会 `throw ValidationError` 的一层 |
 
 `apps/route.js` 同样只做参数与异常处理，**没有 `task`**：路线图与总览图都是静态内容，不需要定时任务。

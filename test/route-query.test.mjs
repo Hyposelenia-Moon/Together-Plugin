@@ -228,14 +228,20 @@ await check("#锄地技巧收录整合 的图上也标注「内容整理中」�
 
 await check("五条总览的 view model 都能组装出分组，且不串味", () => {
   const limits = boardData("limits", { groupName: "测试群" })
-  same(limits.groups.map(g => g.kind), ["stats", "stats", "rows"])
+  same(limits.groups.map(g => g.kind), ["stats", "rows", "stats", "rows", "rows"])
+  same(limits.groups.map(g => g.title), ["每日获取上限", "肉类明细", "背包上限", "刷新时间", "萤火虫刷法"])
   must(limits.groups[0].rows.some(r => r.name === "精英怪" && r.value === "400 只"), "每日上限缺精英怪那行")
+  must(limits.groups[0].note.includes("掉落数量"), "每日上限该说明「上限以掉落数量划分」")
+  must(limits.groups[1].rows.some(r => r.name === "鱼肉" && r.value.includes("无上限")), "肉类明细缺鱼肉无上限")
+  must(limits.groups[4].rows.some(r => r.value.includes("半小时")), "萤火虫刷法缺「每隔半小时」那句")
 
   const mining = boardData("mining", { groupName: "测试群" })
   same(mining.groups.map(g => g.kind), ["chips", "chips", "chips", "chips", "chips", "chips", "chips"])
   const elite = mining.groups.find(g => g.title === "精英怪物")
   must(elite.count === entriesOf("elite").length, `精英怪物条数不对：${elite.count}`)
   must(elite.chips.every(c => c.title && !("note" in c)), "胶囊只该带标题，不该带备注")
+  must(mining.hint.length === 3, `挖矿指令顶部该有三行指引，实际 ${mining.hint.length} 行`)
+  must(mining.hint.some(h => h.includes("#上限与刷新")), "顶部指引缺「上限指令」")
 
   const gather = boardData("gather", { groupName: "测试群" })
   same(gather.groups.map(g => g.title), [...REFRESH.map(r => r.title), "常用料理路线"])
@@ -245,6 +251,36 @@ await check("五条总览的 view model 都能组装出分组，且不串味", (
   must(starter.groups[2].links[0].url.includes("https://"), "萌新指南应带腾讯文档链接")
 
   must(boardData("不存在", {}) === null, "不认识的 key 应返回 null")
+})
+
+await check("指南图里的备注都进表了（综合路线组合、矿物明细、分组说明）", () => {
+  /** 7 条综合路线原先刻意留空，现在按「锄地挖矿指令」原图括号逐字补上 */
+  for (const entry of entriesOf("combo")) {
+    must(entry.note.length > 0, `综合路线「${entry.title}」缺组合说明`)
+  }
+  must(entriesOf("combo").find(e => e.title === "丘宝蜥").note.includes("遗迹重机"), "丘宝蜥的组合没照原图抄")
+
+  /** 矿物路线要写清能采到什么 */
+  for (const id of ["ore-rich", "ore-fast", "ore-fine"]) {
+    const entry = ENTRIES.find(e => e.id === id)
+    must(entry.note.includes("水晶"), `「${entry.title}」的说明缺产出明细：${entry.note}`)
+  }
+
+  const mining = boardData("mining", { groupName: "测试群" })
+  const meat = mining.groups.find(g => g.title === "肉类")
+  must(meat.note.includes("#上限与刷新"), "肉类分组该带「上限指令：#上限与刷新」")
+  must(meat.note.includes("混合路线"), "肉类分组该说明肉类四合一 / 镀金驮 / 丘丘驮兽 是混合路线")
+  const ore = mining.groups.find(g => g.title === "矿物")
+  must(ore.note.includes("多种矿物效率路线"), "矿物分组该区分「多种矿物效率路线」与「单种矿物路线」")
+
+  const gather = boardData("gather", { groupName: "测试群" })
+  const specialty = gather.groups.find(g => g.title.includes("46 小时"))
+  must(specialty.note.includes("输入特产名称"), "46 小时特产组该写「输入特产名称即可查询」")
+  must(gather.hint.some(h => h.includes("单人采集无每日上限")), "单人采集图顶部缺「无每日上限」")
+  must(gather.hint.some(h => h.includes("#上限与刷新")), "单人采集图顶部缺「肉类上限查询指令」")
+
+  /** 原图写「遗迹守卫」，早期词条表把标题写成了「遗述守卫」 */
+  must(ENTRIES.some(e => e.title === "遗迹守卫"), "词条表里找不到「遗迹守卫」（标题错字回归）")
 })
 
 await check("#路线 <词条> 查到词条时发「占位图 + 文本」（图还没补）", async () => {
@@ -295,9 +331,9 @@ check("占位图在位（缺图时靠它顶住，删了会退回纯文本）", (
   must(fs.statSync(file).size > 1024, "占位图体积过小，多半是坏图")
 })
 
-await check("词条图都到位时逐张核对（没图时跳过，图是最后一步补的）", () => {
+await check("词条图逐张核对（没有的跳过；分批补图时只校验已放进来的）", () => {
   const root = path.join(pluginRoot, "resources", "route")
-  /** 0.6.0 起总览命令不再有静态图，这里只剩 151 条词条图 */
+  /** 0.6.0 起总览命令不再有静态图，这里只剩词条图（多图词条一条占多个文件） */
   const entryImages = ENTRIES.flatMap((e) => e.images)
   const present = entryImages.filter((rel) => fs.existsSync(path.join(root, rel)))
 
@@ -305,7 +341,14 @@ await check("词条图都到位时逐张核对（没图时跳过，图是最后�
     console.log("  （resources/route/img/ 还没有词条图，跳过逐张核对）")
     return
   }
-  must(present.length === entryImages.length, `图只补了一部分：${present.length} / ${entryImages.length}`)
+  /**
+   * **允许分批补图**：早期这里是「只要有一张就必须全有」，结果补一张就红，
+   * 与「把文件丢进 img/<分类>/<id>.jpg 即自动生效」的补图流程正相反。
+   * 现在只要求：已经放进来的都是能看的图；覆盖率只打印，不作为门禁。
+   */
+  if (present.length < entryImages.length) {
+    console.log(`  （词条图覆盖 ${present.length} / ${entryImages.length}，分批补齐即可）`)
+  }
   for (const rel of present) {
     const size = fs.statSync(path.join(root, rel)).size
     must(size > 1024, `${rel} 体积只有 ${size} 字节，多半是坏图`)

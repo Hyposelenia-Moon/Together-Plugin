@@ -118,8 +118,11 @@ export function starterText() {
   const lines = ["【萌新锄地指南】路线名都是什么意思", ""]
   for (const entry of entriesOf("mora")) lines.push(`${entry.title}：${entry.note}`)
   lines.push("", "— 矿物路线名 —")
-  lines.push("富矿：高效挖矿路线，含多种锻造用矿")
-  lines.push("速矿：超高效挖矿路线，含多种锻造用矿，用时更短")
+  /** 与 `view.js` 的 `starterGroups()` 同一口径：只列富矿 / 速矿，说明取自词条表 */
+  for (const id of ["ore-rich", "ore-fast"]) {
+    const entry = ENTRIES.find(e => e.id === id)
+    if (entry) lines.push(`${entry.title}：${entry.note}`)
+  }
   lines.push("", "详细文档：")
   for (const link of DOCS.starterDoc.links) lines.push(link.url)
   return lines.join("\n")

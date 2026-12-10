@@ -8,11 +8,11 @@
  *   - `menuData()`：`#锄地指令` 的索引页（五条入口 + 九个分类）
  *   - `boardData()`：五条总览命令各自的正文页（0.6.0 起全部是 HTML 出图）
  *
- * 菜单只列「五条入口 + 九个分类」，**不列 151 条词条**：全列出来会有 3000px 高，
+ * 菜单只列「五条入口 + 九个分类」，**不列 158 条词条**：全列出来会有 3000px 高，
  * 而且词条本来就该走 `#路线 <词条>` 一条条查（设计文档 §16.3 的三级结构）。
  */
 import { BOARDS, CATEGORIES, DOCS, ENTRIES, LIMITS, entriesByRefresh, entriesOf, REFRESH } from "./catalog.js"
-import { BOARD_TIPS, MENU_TIP, PENDING_TEXT } from "./constants.js"
+import { BOARD_HINTS, BOARD_TIPS, MENU_TIP, PENDING_TEXT } from "./constants.js"
 
 /** 五条入口在菜单里的顺序（与帮助页、`apps/route.js` 的 rule 顺序一致） */
 const BOARD_KEYS = ["limits", "mining", "gather", "starter", "tips"]
@@ -97,7 +97,7 @@ const listGroup = (title, rows) => ({ kind: "list", title, count: rows.length, r
 /** 卡片：标题 + 外链（`#萌新锄地指南` / `#锄地技巧收录整合` 的文档） */
 const linkGroup = (title, links) => ({ kind: "links", title, count: links.length, links })
 
-/** `#上限与刷新`：三张表（数据来自 `catalog.js` 的 `LIMITS`） */
+/** `#上限与刷新`：数据来自 `catalog.js` 的 `LIMITS`（每节可带一句 `note`） */
 const limitsGroups = () =>
   LIMITS.map(block => ({
     kind: block.layout === "inline" ? "stats" : "rows",
@@ -105,6 +105,7 @@ const limitsGroups = () =>
     count: block.rows.length,
     cols: block.cols,
     rows: block.rows,
+    note: block.note ?? "",
   }))
 
 /** `#锄地挖矿指令`：七组词条 */
@@ -113,14 +114,27 @@ const miningGroups = () => [
   chipGroup("普通怪物", entriesOf("monster"), { note: "每日获取上限 2000 只" }),
   chipGroup("精英怪物", entriesOf("elite"), { note: "每日获取上限 400 只" }),
   chipGroup("多种怪物综合路线", entriesOf("combo"), { note: "一趟清掉好几种怪" }),
-  chipGroup("肉类", entriesOf("meat"), { note: "每日获取上限 200 只" }),
-  chipGroup("矿物", entriesOf("ore"), { note: "收益共享，无每日上限" }),
+  chipGroup("肉类", entriesOf("meat"), {
+    note: "每日上限 200 只；上限指令 #上限与刷新；肉类四合一 / 镀金驮 / 丘丘驮兽 是肉类与材料混合路线",
+  }),
+  chipGroup("矿物", entriesOf("ore"), {
+    note: "收益共享，无每日上限；富矿 / 速矿 / 精矿 是多种矿物效率路线，其余是单种矿物路线",
+  }),
   chipGroup("数据参考", entriesOf("data"), { note: "数值与概率类资料" }),
 ]
 
+/**
+ * 分组说明（照「单人采集指令」原图各组标题下的那行小字）
+ *
+ * 46 小时特产那组的原图写的是「输入特产名称即可查询 / 除以下特产均有」。
+ */
+const REFRESH_NOTES = {
+  "46h": "输入特产名称即可查询；除以下特产均有",
+}
+
 /** `#单人采集指令`：按刷新周期分组，末尾带常用料理 */
 const gatherGroups = () => [
-  ...REFRESH.map(refresh => chipGroup(refresh.title, entriesByRefresh(refresh.id))),
+  ...REFRESH.map(refresh => chipGroup(refresh.title, entriesByRefresh(refresh.id), { note: REFRESH_NOTES[refresh.id] ?? "" })),
   chipGroup("常用料理路线", entriesOf("cook")),
 ]
 
@@ -130,10 +144,14 @@ const starterGroups = () => [
     "摩拉路线名",
     entriesOf("mora").map(entry => ({ name: entry.title, value: entry.note })),
   ),
-  listGroup("矿物路线名", [
-    { name: "富矿", value: "高效挖矿路线，含多种锻造用矿" },
-    { name: "速矿", value: "超高效挖矿路线，含多种锻造用矿，用时更短" },
-  ]),
+  /** 矿物路线名只列 富矿 / 速矿（原图「萌新锄地指南」就是这两条），说明从词条表取，不手写第二份 */
+  listGroup(
+    "矿物路线名",
+    ["ore-rich", "ore-fast"].map(id => {
+      const entry = ENTRIES.find(e => e.id === id)
+      return { name: entry?.title ?? id, value: entry?.note ?? "" }
+    }),
+  ),
   linkGroup("详细文档", DOCS.starterDoc.links),
 ]
 
@@ -188,6 +206,7 @@ export function boardData(key, { groupName = "本群" } = {}) {
     groupName,
     summaryText: SUMMARY[key]?.(key) ?? "",
     groups: build().map((group, index) => ({ ...group, tone: index % TONES })),
+    hint: BOARD_HINTS[key] ?? [],
     tip: BOARD_TIPS[key] ?? "",
     /** 正文还没落地的页（只有链接）在图上标一句，不假装已经做完 */
     pending: Boolean(DOCS[key]?.pending),

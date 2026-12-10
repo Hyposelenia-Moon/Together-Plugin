@@ -91,6 +91,23 @@ export const LIMITS = [
       { name: "肉类", value: "200 只" },
       { name: "矿物", value: "无上限" },
     ],
+    note: "上限以掉落数量划分，不是击杀数",
+  },
+  {
+    id: "meat",
+    title: "肉类明细",
+    layout: "rows",
+    cols: 2,
+    rows: [
+      { name: "兽肉 · 松鼠", value: "1 肉" },
+      { name: "兽肉 · 猪 / 冻肉猪 / 蕈猪", value: "2 肉" },
+      { name: "兽肉 · 小驮兽", value: "3 肉" },
+      { name: "兽肉 · 大驮兽", value: "4–5 肉" },
+      { name: "大雪猪王", value: "20 只" },
+      { name: "禽肉 · 小鸟 / 大鸟", value: "1 / 2 / 3 肉，合计 1200" },
+      { name: "鱼肉", value: "1 肉，抓鱼无上限" },
+    ],
+    note: "「只」是每日可获取的动物数，不是肉的数量",
   },
   {
     id: "bag",
@@ -120,13 +137,23 @@ export const LIMITS = [
       { name: "普通怪", value: "击杀后 12 小时" },
       { name: "兽肉 / 禽肉", value: "击杀后 12 小时；吓跑后 0 点与 12 点" },
       { name: "鱼肉", value: "击杀后 12 小时" },
-      { name: "采集动物与昆虫", value: "12 小时" },
+      { name: "采集动物与昆虫", value: "12 小时；吓跑后传送回来刷新" },
       { name: "水晶 / 紫水晶 / 萃凝晶", value: "经过 3 次 0 点" },
       { name: "白铁矿 / 星银矿", value: "经过 2 次 0 点" },
       { name: "铁矿", value: "每日 0 点" },
       { name: "地方特产", value: "46 小时" },
       { name: "非特产", value: "每日 0 点" },
       { name: "小动物", value: "12 小时" },
+    ],
+  },
+  {
+    id: "firefly",
+    title: "萤火虫刷法",
+    layout: "rows",
+    cols: 1,
+    rows: [
+      { name: "刷新", value: "夜晚随现实时间刷新并累计，有存在数量上限" },
+      { name: "刷法", value: "在富集点把游戏时间调成夜晚，挂在时钟界面（时间是停的，但草坪在晃动），每隔半小时游戏时间抓一次" },
     ],
   },
 ]
@@ -223,7 +250,7 @@ const MONSTER = build(
 const ELITE = build(
   "elite",
   [
-    ["ruin-guard", "遗述守卫", ["遗迹守卫", "遗述"]],
+    ["ruin-guard", "遗迹守卫", ["遗述"]],
     ["abyss-mage", "深渊法师", ["法师"]],
     ["abyss-herald", "使徒", ["深渊咏者", "深渊使徒"]],
     ["fatui-agent", "讨债人", ["债务处理人"]],
@@ -232,7 +259,7 @@ const ELITE = build(
     ["shadowy-husk", "空壳", ["黯色空壳"]],
     ["geovishap", "龙蜥", ["岩龙蜥", "深海龙蜥"]],
     ["ruin-drake", "龙兽", ["遗迹龙兽"]],
-    ["primal-construct", "元能", ["元能构装体"]],
+    ["primal-construct", "元能", ["元能构装体", "元能构造体"]],
     ["sacred-beast", "圣骸兽", ["圣骸"]],
     ["hilichurl-rogue", "丘丘游侠", ["游侠"]],
     ["rift-hound", "隙境", ["隙境原体"]],
@@ -266,6 +293,18 @@ const COMBO = build(
     ["combo-dragon-whistle", "龙哨", ["纳塔龙众部族武士"], "纳塔龙众 + 部族武士"],
     ["combo-patrol", "特巡", ["愚人众特辖队巡陆艇"], "愚人众特辖队 + 巡陆艇"],
     ["combo-yaomo", "妖魔", ["妖精魔兽"], "肌生晶石的妖精 + 异种合成魔兽"],
+    /**
+     * 下面七条来自 `#锄地挖矿指令` 原图的「多种怪物综合路线」一栏。
+     * **括号里的组合照原文逐字抄**：图上给的是简称连写（如「丘丘王遗迹重机龙蜥」），
+     * 不拆成 `A + B`——拆错了比不拆更糟。
+     */
+    ["combo-qiu-bao-xi", "丘宝蜥", [], "丘丘王遗迹重机龙蜥"],
+    ["combo-jing-tao-ying", "镜讨萤", [], "镜女讨债人萤术士"],
+    ["combo-you-sheng", "游圣", [], "游侠圣骸兽"],
+    ["combo-you-long-sheng", "游龙圣", [], "游侠龙兽圣骸兽"],
+    ["combo-rong-xian-mi", "熔显秘", [], "熔岩秘源化身"],
+    ["combo-kuang-shuang-yun", "狂霜蕴", [], "狂猎霜夜蕴光"],
+    ["combo-huang-shou", "荒兽", [], "荒野树妖兽怪暴徒"],
   ],
   { sub: "综合" },
 )
@@ -285,9 +324,9 @@ const MEAT = build("meat", [
 
 /** 矿物（收益共享，无每日上限） */
 const ORE = build("ore", [
-  ["ore-rich", "富矿", ["富矿路线"], "高效挖矿路线，含多种锻造用矿"],
-  ["ore-fast", "速矿", ["速矿路线"], "超高效挖矿路线，用时更短"],
-  ["ore-fine", "精矿", ["精矿路线"], "单种矿物效率路线"],
+  ["ore-rich", "富矿", ["富矿路线"], "水晶 + 紫晶 + 萃凝晶 + 魔晶"],
+  ["ore-fast", "速矿", ["速矿路线"], "水晶 + 紫晶 + 萃凝晶 + 魔晶，用时更短"],
+  ["ore-fine", "精矿", ["精矿路线"], "水晶 + 萃凝晶 + 虹滴晶 + 魔晶"],
   ["ore-crystal", "水晶矿", ["水晶"]],
   ["ore-amethyst", "紫晶", ["紫晶矿"]],
   ["ore-condessence", "萃凝晶", ["萃凝晶矿"]],
