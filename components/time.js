@@ -169,10 +169,20 @@ export function formatRemain(expireAt, from = nowMs()) {
  * 目标里的数字误当成日期。
  */
 const TAILS = [
+  /** 冒号写法优先 */
   { kind: "relative", reg: /(今天|明天|后天)\s*(\d{1,2})\s*[:：]\s*(\d{2})$/ },
   { kind: "monthday", reg: /(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*(\d{1,2})\s*[:：]\s*(\d{2})$/ },
   { kind: "monthday", reg: /(\d{1,2})-(\d{1,2})\s+(\d{1,2})\s*[:：]\s*(\d{2})$/ },
   { kind: "clock", reg: /(\d{1,2})\s*[:：]\s*(\d{2})$/ },
+  /**
+   * 中文写法：`12点` / `12点半` / `12点30` / `12点30分`（`时` 同义）
+   *
+   * 分钟段整体可省：省略即整点，`半` 即 30 分。所以只用一个分组，
+   * 靠 `m[0]` 里有没有「半」区分 —— 比再拆三条正则可读。
+   */
+  { kind: "relative", reg: /(今天|明天|后天)\s*(\d{1,2})\s*[点时](?:\s*(\d{1,2})\s*分?|半)?$/ },
+  { kind: "monthday", reg: /(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*(\d{1,2})\s*[点时](?:\s*(\d{1,2})\s*分?|半)?$/ },
+  { kind: "clock", reg: /(\d{1,2})\s*[点时](?:\s*(\d{1,2})\s*分?|半)?$/ },
 ]
 
 const RELATIVE_OFFSET = { 今天: 0, 明天: 1, 后天: 2 }
@@ -198,8 +208,16 @@ export function parseCoopArg(arg, { now = nowMs(), goalMaxLength = 12, scheduleM
     const m = reg.exec(raw)
     if (!m) continue
     const before = raw.slice(0, m.index).trim()
-    /** 时间片段前面没目标（比如 `#组队 20:30`）就不切，整串当目标 */
-    if (!before) continue
+    /**
+     * 时间片段前面没目标（比如 `#组队 20:30`）就不切，整串当目标。
+     *
+     * 但**带日期的写法不能这么退**：`#组队 12月15日 14点` 若跳过 monthday 落到 clock，
+     * 会被算成「今天 14 点」—— 日期被丢掉，比报错更糟。这类直接回「缺目标」。
+     */
+    if (!before) {
+      if (kind !== "clock") return fail("", "请写一个组队目标，例如 #组队 周本 明天 20:30。")
+      continue
+    }
 
     const parsed = buildStart(kind, m, now)
     if (parsed.error) return fail(before, parsed.error)
@@ -219,6 +237,14 @@ export function parseCoopArg(arg, { now = nowMs(), goalMaxLength = 12, scheduleM
   return { goal, startAt, kind: "scheduled" }
 }
 
+/**
+ * 从匹配结果里取分钟
+ *
+ * 中文写法允许省略分钟段：省略 = 整点，`半` = 30 分。
+ */
+const minutesOf = (match, index) =>
+  match[index] !== undefined ? Number(match[index]) : String(match[0] ?? "").includes("半") ? 30 : 0
+
 /** 把正则匹配到的时间片段算成时间戳 */
 function buildStart(kind, m, now) {
   const p = parts(now)
@@ -227,7 +253,7 @@ function buildStart(kind, m, now) {
   if (kind === "relative") {
     const offset = RELATIVE_OFFSET[m[1]]
     const hour = Number(m[2])
-    const minute = Number(m[3])
+    const minute = minutesOf(m, 3)
     if (hour > 23 || minute > 59) return { error: bad }
     const dayTs = startOfDay(now) + offset * DAY_MS
     const dp = parts(dayTs)
@@ -241,7 +267,7 @@ function buildStart(kind, m, now) {
     const month = Number(m[1])
     const day = Number(m[2])
     const hour = Number(m[3])
-    const minute = Number(m[4])
+    const minute = minutesOf(m, 4)
     if (!isValidMonthDay(month, day) || hour > 23 || minute > 59) return { error: bad }
     /**
      * 当年；已过 → 次年（§7.2 的表格口径）。
@@ -259,7 +285,7 @@ function buildStart(kind, m, now) {
 
   /** clock：今天；已过 → 明天 */
   const hour = Number(m[1])
-  const minute = Number(m[2])
+  const minute = minutesOf(m, 2)
   if (hour > 23 || minute > 59) return { error: bad }
   let startAt = stamp({ year: p.year, month: p.month, day: p.day, hour, minute })
   if (startAt <= now) startAt += DAY_MS

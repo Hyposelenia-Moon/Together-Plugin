@@ -36,7 +36,7 @@ export function getSchema() {
     {
       field: "coop.goalMaxLength",
       label: "目标文字上限",
-      bottomHelpMessage: "发起队伍时写的目标最多几个字，超了会被截断",
+      bottomHelpMessage: "发起队伍时写的目标最多几个字，超过会被直接拒绝（不会截断）",
       component: "InputNumber",
       componentProps: { ...range("coop.goalMaxLength"), placeholder: "12" },
     },

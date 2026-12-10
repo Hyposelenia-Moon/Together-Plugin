@@ -40,6 +40,36 @@ check("目标里的数字不会被误当成时间（尾部没有时间片段）"
   }
 })
 
+check("中文时间写法：`12点` / `12点半` / `12点30`", () => {
+  const cases = [
+    ["周本 12点", 12, 0],
+    ["周本 12点半", 12, 30],
+    ["周本 12点30", 12, 30],
+    ["周本 12点30分", 12, 30],
+    ["周本 12时30", 12, 30],
+  ]
+  for (const [arg, hour, minute] of cases) {
+    const r = parse(arg)
+    must(!r.error, `「${arg}」不该报错：${r.error}`)
+    must(r.goal === "周本", `「${arg}」的目标应为「周本」，实际「${r.goal}」`)
+    const p = parts(r.startAt)
+    must(p.hour === hour && p.minute === minute, `「${arg}」应解析为 ${hour}:${minute}，实际 ${p.hour}:${p.minute}`)
+  }
+})
+
+check("日期 + 中文时间：`12月10日 14点` 不能退化成「今天 14 点」", () => {
+  const withGoal = parse("周本 12月10日 14点")
+  must(!withGoal.error, `不该报错：${withGoal.error}`)
+  must(withGoal.goal === "周本", `目标应为「周本」，实际「${withGoal.goal}」`)
+  const p = parts(withGoal.startAt)
+  must(p.month === 12 && p.day === 10 && p.hour === 14, `应解析为 12-10 14:00，实际 ${p.month}-${p.day} ${p.hour}:${p.minute}`)
+
+  /** 只写时间、不写目标 → 报「缺目标」，而不是把日期丢掉 */
+  const noGoal = parse("12月10日 14点")
+  must(noGoal.error, "缺目标时应报错")
+  must(/目标/.test(noGoal.error), `错误应提到目标，实际：${noGoal.error}`)
+})
+
 check("目标里的冒号不会被误切（末尾才是时间）", () => {
   const r = parse("深渊:12层")
   must(!r.error, `不该报错：${r.error}`)

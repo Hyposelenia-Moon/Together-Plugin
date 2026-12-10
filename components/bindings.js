@@ -4,13 +4,16 @@
  * 三段都**只用于渲染**，取不到就给降级值，绝不阻塞出图（设计文档 §11 降级矩阵）：
  *
  *   群昵称    e.group.pickMember(qq)?.card || nickname   → 失败回落 `QQ <尾号>`
- *   UID       Redis `Yz:genshin:mys:qq-uid:<qq>`，回退 `genshin:id-uid:<qq>`（同 miao ProfileRank 的读法）
+ *   UID       Redis `Yz:genshin:mys:qq-uid:<qq>`，回退 `genshin:id-uid:<qq>`（同 miao ProfileRank 的读法）；
+ *             两者都没有时读 Axiu-Plugin 的 `data/stoken/<qq>.yaml`（它就是「这个 QQ 绑了哪些米游社账号」）
  *   游戏昵称  miao 的 `new Player(uid, 'gs').name`        → 失败回落「昵称未获取」
  *
  * 游戏昵称带 5 分钟内存缓存：一次列表图最多 4 人 × 若干队，
  * 不缓存的话每次渲染都要摸一遍 miao 的本地面板数据。
  */
-import { LIMITS } from "./constants.js"
+import fs from "node:fs"
+import path from "node:path"
+import { LIMITS, botRoot } from "./constants.js"
 import { log } from "./logger.js"
 
 /** 游戏昵称缓存：qq → {name, at} */
@@ -70,20 +73,101 @@ const redisClient = () => {
  * 只读 redis，**不触发任何网络请求**（不调 mys 接口，不给用户凭空发绑定提示）。
  * @returns {Promise<string>} 9 位 UID，取不到给空串
  */
+/** Axiu 的 stoken 目录：一个 QQ 一个 yaml，里面按 UID 分块存米游社账号 */
+const stokenDir = () => path.join(botRoot(), "plugins", "Axiu-Plugin", "data", "stoken")
+
+/** genshin 的原神资料缓存：只有查过资料的**原神**账号才会在这里留下 `<uid>.json` */
+const playerCacheDir = () => path.join(botRoot(), "data", "PlayerData", "gs")
+
+/**
+ * 解析 stoken 文件里的账号块
+ *
+ * 结构由 Axiu-Plugin 自己写，固定为「顶格 `"<uid>":` + 两格缩进 `key: value`」，
+ * 所以只扫这几行，不引 yaml（为一个只读把依赖引回来不值当）。
+ *
+ * @returns {{uid: string, region: string, regionName: string}[]}
+ */
+export function parseStokenAccounts(text) {
+  const out = []
+  let current = null
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line || line.startsWith("#")) continue
+    const indent = raw.length - raw.trimStart().length
+    if (indent === 0) {
+      const m = line.match(/^["']?(\d{6,12})["']?\s*:\s*$/)
+      current = m ? { uid: m[1], region: "", regionName: "" } : null
+      if (current) out.push(current)
+      continue
+    }
+    if (!current) continue
+    const at = line.indexOf(":")
+    if (at <= 0) continue
+    const key = line.slice(0, at).trim()
+    const value = line.slice(at + 1).trim().replace(/^["']|["']$/g, "")
+    if (key === "region") current.region = value
+    else if (key === "region_name") current.regionName = value
+  }
+  return out
+}
+
+/**
+ * 这个 QQ 绑定的**原神** UID（读 Axiu 的 stoken）
+ *
+ * 一个 QQ 下可能同时绑了原神与星铁，判断顺序：
+ *   1. `data/PlayerData/gs/<uid>.json` 存在 —— 星铁账号不会有这份缓存，最可靠；
+ *   2. `region` 不以 `prod_` 开头 —— 星铁是 `prod_gf_cn`，原神国服是 `cn_gf01`；
+ *   3. 整份文件只有一个账号时直接认它。
+ *
+ * @param {string|number} qq
+ * @param {{stokenDir?: string, playerDir?: string}} [opts] 测试用临时目录
+ * @returns {string} 找不到返回空串（未绑定 / 只有星铁 / 文件坏了都算）
+ */
+export function stokenUidOf(qq, opts = {}) {
+  const id = String(qq ?? "").trim()
+  if (!/^\d{5,12}$/.test(id)) return ""
+  const dir = opts.stokenDir ?? stokenDir()
+  let text = ""
+  try {
+    text = fs.readFileSync(path.join(dir, `${id}.yaml`), "utf8")
+  } catch {
+    return ""
+  }
+  const accounts = parseStokenAccounts(text)
+  if (!accounts.length) return ""
+
+  const playerDir = opts.playerDir ?? playerCacheDir()
+  const cached = accounts.filter(account => {
+    try {
+      return fs.statSync(path.join(playerDir, `${account.uid}.json`)).isFile()
+    } catch {
+      return false
+    }
+  })
+  if (cached.length) return cached[0].uid
+
+  const genshinLike = accounts.filter(account => !/^prod_/.test(account.region))
+  if (genshinLike.length) return genshinLike[0].uid
+
+  return accounts.length === 1 ? accounts[0].uid : ""
+}
+
 export async function uidOf(qq) {
   const id = String(qq ?? "").trim()
   if (!id) return ""
+
   const redis = redisClient()
-  if (!redis) return ""
   for (const key of [`Yz:genshin:mys:qq-uid:${id}`, `genshin:id-uid:${id}`]) {
     try {
-      const uid = await redis.get(key)
+      const uid = await redis?.get(key)
       if (uid) return String(uid).trim()
     } catch (err) {
       log("warn", `[Together][bindings] 读 UID 失败（${key}）：${String(err?.message ?? err)}`)
     }
   }
-  return ""
+
+  /** Redis 里没有就去看 Axiu 的绑定表：那是「QQ → 米游社账号」的另一份事实 */
+  return stokenUidOf(id)
 }
 
 /**

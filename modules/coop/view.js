@@ -75,7 +75,7 @@ export function boardData(data, { groupName = "本群", bindings = {}, now = Dat
     summary,
     summaryText: teams.length
       ? `进行中 ${summary.nowCount} 队 · 预约 ${summary.scheduledCount} 队 · 共 ${summary.memberCount} 人`
-      : "还没有队伍",
+      : "暂无进行中的队伍",
     tip: BOARD_TIP,
   }
 }

@@ -4,11 +4,14 @@
  * 群昵称 / UID / 游戏昵称，三段都只用于渲染，取不到必须降级而不是抛错（§13）。
  * 这一套验的就是「降级路径」：
  * - 群昵称：名片 → 昵称 → `QQ 尾号`
- * - UID：只读 redis 的两套键，没有 redis / 读失败都返回空串，**不联网**
+ * - UID：先读 redis 的两套键；没有就回退 Axiu 的 stoken 绑定表（仍是**只读本地文件，不联网**）
  * - 游戏昵称：miao 不在场返回空串；有 UID 没昵称时给「昵称未获取」
  * - 头像：只认 `https?://`，失败也缓存（避免每次渲染都等满超时）
  */
 import "./env.mjs"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import {
   avatarUrlOf,
   bindingOf,
@@ -16,6 +19,8 @@ import {
   clearBindingsCache,
   gameNameOf,
   groupNickname,
+  parseStokenAccounts,
+  stokenUidOf,
   uidOf,
 } from "../components/bindings.js"
 import { createChecker, must, same } from "./_helper.mjs"
@@ -181,6 +186,43 @@ await check("UID：空 QQ 直接返回空串，不碰 redis", async () => {
   } finally {
     restore()
   }
+})
+
+check("stokenUidOf：从 Axiu 的绑定表里挑出原神账号，跳过星铁", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "together-stoken-"))
+  const player = path.join(dir, "gs")
+  fs.mkdirSync(player)
+  /** 一个 QQ 同时绑了星铁（prod_ 区）与原神（天空岛） */
+  fs.writeFileSync(
+    path.join(dir, "100000001.yaml"),
+    '"103945647":\n  region: prod_gf_cn\n  region_name: 星穹列车\n"240247315":\n  region: cn_gf01\n  region_name: 天空岛\n',
+    "utf8",
+  )
+  /** 只有星铁账号的 QQ */
+  fs.writeFileSync(path.join(dir, "100000002.yaml"), '"109197338":\n  region: prod_gf_cn\n  region_name: 星穹列车\n', "utf8")
+  /** 有 genshin 资料缓存的账号优先 */
+  fs.writeFileSync(
+    path.join(dir, "100000003.yaml"),
+    '"109197339":\n  region: cn_gf01\n  region_name: 天空岛\n"181649351":\n  region: cn_gf01\n  region_name: 天空岛\n',
+    "utf8",
+  )
+  fs.writeFileSync(path.join(player, "181649351.json"), JSON.stringify({ uid: "181649351", name: "样本" }), "utf8")
+
+  same(stokenUidOf("100000001", { stokenDir: dir, playerDir: player }), "240247315", "应挑出原神账号")
+  same(stokenUidOf("100000002", { stokenDir: dir, playerDir: player }), "", "只有星铁时应返回空串")
+  same(stokenUidOf("100000003", { stokenDir: dir, playerDir: player }), "181649351", "有资料缓存的账号优先")
+  same(stokenUidOf("100000004", { stokenDir: dir, playerDir: player }), "", "未绑定返回空串")
+  same(stokenUidOf("100000001", { stokenDir: dir, playerDir: path.join(dir, "不存在") }), "240247315", "缓存目录不在时靠 region 也能判断")
+
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+check("parseStokenAccounts：只认顶格 UID 与缩进字段", () => {
+  const accounts = parseStokenAccounts('"103945647":\n  stuid: "336625636"\n  region: prod_gf_cn\n  region_name: 星穹列车\n"240247315":\n  region: cn_gf01\n  region_name: 天空岛\n')
+  same(accounts.map(a => a.uid), ["103945647", "240247315"])
+  same(accounts[1].region, "cn_gf01")
+  same(accounts[1].regionName, "天空岛")
+  same(parseStokenAccounts(""), [])
 })
 
 await check("游戏昵称：miao 不在场返回空串（软依赖 D8）", async () => {
