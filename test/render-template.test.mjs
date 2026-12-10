@@ -13,8 +13,6 @@ import template from "art-template"
 import { TPL, commonData, hasTpl, templateData, tplFile } from "../components/render.js"
 import { COMMANDS } from "../components/constants.js"
 import { boardData } from "../modules/coop/view.js"
-import { cardData } from "../modules/birthday/view.js"
-import { weeklyData } from "../modules/report/view.js"
 import { menuData, boardData as routeBoardData } from "../modules/route/view.js"
 import { helpData, helpText } from "../resources/help/help-cfg.js"
 import { createChecker, must, pluginRoot, readText } from "./_helper.mjs"
@@ -62,56 +60,12 @@ const BOARD_BINDINGS = {
   "200000004": { nickname: "应急食品", uidText: "100000002", nameText: "" },
 }
 
-/** 生日贺卡的样例数据：单人卡（带年份，所以有年龄行） */
-const BIRTHDAY_SAMPLE = {
-  groupId: "100000001",
-  groupName: "测试群",
-  qq: "200000002",
-  nickname: "旅行者",
-  days: [{ type: "birthday", years: 0, age: 28 }],
-  person: { md: "03-14", year: 1998, joinTime: 1_700_000_000 },
-  now: 1_800_000_000_000,
-  plays: 12,
-}
-
-/** 周报的样例数据：一周汇总 + 三个高能片段 + 两个本周日子 */
-const WEEKLY_SAMPLE = {
-  week: "2026-W48",
-  weekNo: 48,
-  from: "11-30",
-  to: "12-06",
-  totals: { msgs: 312, members: 8, images: 12, voices: 2, activeDays: 6 },
-  ranking: [
-    { qq: "200000001", msgs: 128, chars: 4120, images: 6, voices: 1, ats: 3 },
-    { qq: "200000002", msgs: 96, chars: 2310, images: 3, voices: 0, ats: 1 },
-    { qq: "200000003", msgs: 54, chars: 980, images: 1, voices: 1, ats: 0 },
-  ],
-  hours: [0, 0, 0, 0, 0, 0, 1, 3, 8, 14, 22, 9, 6, 4, 7, 11, 18, 26, 31, 23, 17, 12, 5, 2],
-  peak: { minute: 29520123, count: 23 },
-  late: { qq: "200000003", msgs: 5 },
-}
-
-const WEEKLY_HIGHLIGHTS = [
-  { qq: "200000002", text: "明天几点打？", replies: 6, lost: false },
-  { qq: "200000001", text: "这周深渊有点离谱", replies: 4, lost: false },
-  { qq: "200000003", text: "（原文已取不到）", replies: 3, lost: true },
-]
 
 /** 模板 → 数据（新增模板时这里也要加一行，否则下面的遍历会漏掉它） */
 const DATA = {
   "help/help": () => helpData(),
   "coop/board": () => boardData(BOARD_SAMPLE, { groupName: "测试群", bindings: BOARD_BINDINGS, now: 1_800_000_000_000 }),
-  "birthday/card": () => cardData(BIRTHDAY_SAMPLE),
-  "report/weekly": () => weeklyData(WEEKLY_SAMPLE, {
-    groupName: "测试群",
-    names: { "200000001": "样本甲", "200000002": "样本乙", "200000003": "样本丙" },
-    avatars: { "200000001": "https://example.com/a.png" },
-    days: [{ name: "样本甲", label: "12-03 生日" }, { name: "本群", label: "12-05 建群周年" }],
-    highlights: WEEKLY_HIGHLIGHTS,
-    compare: { msgs: 264 },
-    topN: 5,
-    now: 1_800_000_000_000,
-  }),
+
   "route/menu": () => menuData({ groupName: "测试群" }),
   "route/board": () => routeBoardData("limits", { groupName: "测试群" }),
 }
@@ -234,9 +188,9 @@ check("帮助图只列本版本已实现的命令（不许宣传还没做的）"
   const pending = []
   const leaked = pending.filter(t => titles.includes(t))
   must(leaked.length === 0, `帮助图里混进了未实现的命令：${leaked.join("、")}`)
-  /** 反过来：做完了生日与周报，帮助图里就该有它们 */
-  must(titles.includes("#生日 [日期 | 删除]"), "生日已实现，帮助图里应该有它")
-  must(titles.includes("#周报"), "周报已实现，帮助图里应该有它")
+  /** 反过来：已经实现的命令必须在帮助图里 */
+  must(titles.includes("#组队 [目标] [时间]"), "联机已实现，帮助图里应该有它")
+  must(titles.includes("#锄地指令"), "路线已实现，帮助图里应该有它")
 })
 
 check("联机列表图渲染出队伍、成员与页脚", () => {
@@ -321,13 +275,13 @@ check("帮助文本回退包含同样的命令（图挂了也得看得到）", (
   must(text.split("\n").length > 5, "文本回退太短")
 })
 
-check("帮助图只有一页，且包含全部五个分组（联机 / 路线 / 生日 / 周报 / 帮助与运维）", () => {
+check("帮助图只有一页，且包含全部三个分组（联机 / 路线 / 帮助与运维）", () => {
   const data = helpData()
   /** 0.7.0 起照 `#meta帮助` 的数据形状：`helpCfg`（标题 + 副标题）+ `helpGroup`（分组） */
   must(data.helpCfg && data.helpCfg.title, "帮助数据缺少 helpCfg.title")
   must(data.helpCfg.subTitle, "帮助数据缺少 helpCfg.subTitle")
   const groups = data.helpGroup.map(g => g.group)
-  for (const title of ["联机", "路线查询", "生日与周年", "群周报", "帮助与运维"]) {
+  for (const title of ["联机", "路线查询", "帮助与运维"]) {
     must(groups.includes(title), `帮助图缺少「${title}」分组，实际：${groups.join("、")}`)
   }
   /** 帮助命令本身只应有一条，别又拆成两页 */
@@ -339,15 +293,14 @@ check("帮助图只有一页，且包含全部五个分组（联机 / 路线 / �
 check("每条命令都落在正确的帮助分组里（没被兜底规则吞掉）", () => {
   /**
    * `moduleOf()` 读的是命令表里的 `module` 字段 —— 新加命令忘了填，
-   * 就会被静默算进「群周报」，截图上看是分组错位。这里逐条钉住。
+   * 就会被静默算进别的分组，截图上看是分组错位。这里逐条钉住。
    */
   const where = {}
   for (const g of helpData().helpGroup) for (const item of g.list) where[item.title] = g.group
   const expect = {
     "#联机帮助": "帮助与运维",
     "#联机更新": "帮助与运维",
-    "#周报开关": "群周报",
-    "#生日开关": "生日与周年",
+
     "#组队开关": "联机",
     "#路线开关": "路线查询",
     "#锄地指令": "路线查询",
@@ -380,14 +333,7 @@ check("帮助页的分组内顺序是「给人读的顺序」，不是 COMMANDS 
       JSON.stringify(["#组队 [目标] [时间]", "#上车 [编号]", "#下车 [编号]", "#组队结束 <编号>", "#组队解散 <编号>", "#组队开关"]),
     `联机分组的顺序不对：${titlesOf("联机").join(" → ")}`,
   )
-  must(
-    JSON.stringify(titlesOf("生日与周年")) === JSON.stringify(["#生日 [日期 | 删除]", "#建群日 <YYYY-MM-DD>", "#生日开关"]),
-    `生日分组的顺序不对：${titlesOf("生日与周年").join(" → ")}`,
-  )
-  must(
-    JSON.stringify(titlesOf("群周报")) === JSON.stringify(["#周报", "#周报开关"]),
-    `周报分组的顺序不对：${titlesOf("群周报").join(" → ")}`,
-  )
+
   /** 通用规则：任何以「开关」结尾的命令都不能排在本组第一条，也不能排在最后一条之前 */
   for (const g of groups) {
     const titles = g.list.map(i => i.title)

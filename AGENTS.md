@@ -1,7 +1,7 @@
 # Together-Plugin
 
-云崽插件：联机组队、路线查询、生日与周年、群周报。文档入口是 `docs/设计文档.md`（决策与约束），**改行为前先读它**；
-实现口径按主题拆在 `docs/` 下 9 册（架构 / 功能与命令 / 模块-联机 / 模块-路线查询 / 模块-生日与周年 / 模块-周报 /
+云崽插件：联机组队、路线查询。文档入口是 `docs/设计文档.md`（决策与约束），**改行为前先读它**；
+实现口径按主题拆在 `docs/` 下 7 册（架构 / 功能与命令 / 模块-联机 / 模块-路线查询 /
 模块-出图与风格 / 配置与锅巴 / 待办与规划），索引见设计文档开头。
 
 ## 硬约束
@@ -20,7 +20,7 @@
 | `components/` | 纯函数与共享服务（配置、渲染、字体、JSON 读写…） | 持业务状态 |
 | `resources/` | 模板与静态资源 | 写文件 |
 
-四个业务模块（coop / route / birthday / report）互不 import，跨模块数据一律经 `apps/` 传。
+两个业务模块（coop / route）互不 import，跨模块数据一律经 `apps/` 传。
 
 `modules/route/` 是唯一**完全无状态**的业务模块：不读也不写 `data/`、不挂定时任务、不 import 其它模块，词条表是代码里的常量。
 
@@ -59,52 +59,11 @@
 2. **图缺了回同源文本并 `return true`**，不能 `return false`：命令已经处理过了，返 false 会把消息让给 Atlas-Plugin 的 `^#(.+)$` 兜底，表现成「发出去多出一条图鉴」。
 3. **不做模糊纠错**：编辑距离会把「蘑菇」纠到「蕈猪」。匹配只认标题与别名，`note` 里的长句不参与。
 
-### `modules/birthday/` 的文件分工（0.3.0 起）
-
-| 文件 | 职责 |
-| --- | --- |
-| `state.js` | 日子计算，**纯函数**：`now` 由调用方注入，不碰 IO。含「下一次发生」推算、周年年数、`sent` 去重、当天名单 |
-| `store.js` | 群级读写：`readBirthday` / `writeBirthday` / `mutateBirthday` / `listGroups`，锁 key 用 `birthday:<gid>` |
-| `view.js` | 贺卡数据与立绘选择：唯一会读 miao 目录的一层，`sha1` 选角保证同人同年稳定 |
-| `text.js` | 列表、回执、贺卡文本回退 |
-| `constants.js` | 固定文案（`CARD_TIP` / `DAY_TITLES` / `SECONDARY_TITLES`），`text.js` 与 `view.js` 共用 |
-| `index.js` | 业务编排：命令入口 + `sweep({ playsOf })`，唯一会 `throw ValidationError` 的一层 |
-
-`apps/birthday.js` 同样只做参数与异常处理，另外**负责跨模块取数**：它 import `modules/coop` 的 `playsOf` / `readCoop`，把「一起玩过 N 次」经 `sweep({ playsOf })` 注入 —— 生日模块自己永远不 import 联机模块。
-
-### `modules/report/` 的文件分工（0.4.0 起）
-
-| 文件 | 职责 |
-| --- | --- |
-| `state.js` | 采集与汇总，**纯函数**：`recordMessage` / `settleMinute` / `aggregate` / `rollWeek`，`now` 由调用方注入，不碰 IO |
-| `store.js` | 群级读写：`readReport` / `writeReport` / `writeMany` / `listGroups`，**不加锁**（见下） |
-| `highlight.js` | 高能片段：候选排序、`fetchText` 注入、清理与截断，自己不发请求 |
-| `view.js` | 周报图数据：四格数字、活跃榜、24 小时柱、环比文案 |
-| `text.js` | 同源文本回退 |
-| `constants.js` | 固定文案（`QUIET_TIP` / `HIGHLIGHT_LOST` / `WEEKLY_TIP`） |
-| `index.js` | 业务编排：`onMessage` / `flush` / `sweep` / `show`，唯一会 `throw ValidationError` 的一层 |
-
-`apps/report.js` 是四个模块里**唯一常驻监听**的 app：`init()` 里挂 `Bot.on("message.group")`，并 `this.addCleanup()` 注销。
-
-## 周报采集的四条硬约束
-
-1. **监听必须在 `apps/report.js` 的 `init()` 里挂，不能放 `index.js`**：`index.js` 每次热重载都会重新 import，监听器会重复注册、计数翻倍。框架 `lib/plugins/loader.js` 的 `disposeInitializers` 会调 `init()` 里 `addCleanup` 注册的回调，这是唯一的正规注销点。
-2. **不起 `setInterval`**：热重载时定时器不会自己清掉。用两条 cron 代替（`0 * * * * *` 落盘、`0 0 * * * *` 结算），框架统一管。
-3. **周报 store 不加锁**：采集在内存里累加，落盘是单进程单线程的同步写，不需要 `withLock`。加锁反而会在每分钟一次的 flush 上制造排队。
-4. **原文绝不落库**：`current.msgs` 只存 `{id, qq, at, len, replies}`。高能片段的正文只在生成图时临时 `get_msg` 取回、截断 24 字、用完即弃，**不写日志**。
-
-### 日期口径（`components/time.js` + `modules/birthday/state.js`）
-
-- 一律按 Asia/Shanghai（显式 `+08:00` 偏移），只存月日不存日期对象
-- **2-29 允许登记**：平年按 03-01 计（`dateOf()` 靠 `Date.UTC` 自动进位），闰年按 02-29
-- 但 `#建群日` 这类**用户输入的完整日期**必须用 `strictDate()` 校验：2024-02-30 要报错，不能悄悄进位成 03-01
-- 周年年数 = 当前年 − 起始年；起始年当年**不算**周年
-
 ## 命令与正则
 
 - 正则的**唯一来源**是 `components/constants.js` 的 `COMMANDS`，`REG` 由它派生
 - 帮助文案从同一份 `COMMANDS` 生成（`resources/help/help-cfg.js`），不手写第二份
-- 每条命令必须写显式 `module` 字段（`coop` / `route` / `birthday` / `report` / `meta`）：帮助分组直接读它。早先靠 key 前缀猜，路线命令猜不出来会被兜底算进群周报
+- 每条命令必须写显式 `module` 字段（`coop` / `route` / `meta`）：帮助分组直接读它。早先靠 key 前缀猜，路线命令猜不出来会被兜底算进错误的分组
 - `ready: false` 的命令表示「入口已挂、业务未实现」，命中时回「还没开放」并 `return true`
 - **未命中一律 `return false`**，把命令让给别的插件；命中后不要 `return false`（那等于没处理）
 - **`@` 的是别人时一律让行（0.8.0 起）**：`components/base.js` 的 `safe()` 首行判断 `forOther`，命中即 `return false` 且不发送任何消息。原因是框架 `dealText()` 的 `/→#` 会把 `@某个别的 bot /命令` 改写成 `#命令`，与本插件规则一字不差，不设守卫就会替别人应答
@@ -132,12 +91,12 @@
 
 - 有 `e` 时走 `e.runtime.render(plugin, tpl, data, { retType: "base64" })`，**只有真拿到图才回图**
 - **cron 里拿不到 `e`**：走 `components/render.js` 的 `renderDirect(tpl, data)`，它直接调框架的 `lib/puppeteer/puppeteer.js`，要求 `process.cwd()` 是 bot 根
-- 图挂了回同源文本，**不重试**（重试会让群里出现两张图）；贺卡例外：没有文本兜底，发图成功才写 `sent`（每天只扫一次，所以图挂了当天不自动补发）
+- 图挂了回同源文本，**不重试**（重试会让群里出现两张图）
 - 出图成功 `return true`，回退文本 `return false`
 - 模板里**不能写 `{{* 注释 *}}`**（art-template 4.x 没有注释语法）
 - 模板里引用本插件资源用 `{{pluginRes}}`，引用 miao 用 `{{miaoPath}}`；**不要用 `resPath`**，框架的 `dealTpl()` 会把它覆盖成 `./resources/`
 - `sys.scale` 必须是**字符串** `style=transform:scale(x)`（照 miao `Cfg.scale()`）：传数字会展开成非法属性，缩放静默失效
-- `templateData(tpl, data)` 里业务数据**覆盖**公共默认值（`{ ...commonData(), ...data, sys }`），贺卡的 `elem` / `elemUrl` 靠这个覆盖掉联机用的 `hydro`
+- `templateData(tpl, data)` 里业务数据**覆盖**公共默认值（`{ ...commonData(), ...data, sys }`）
 
 ### 路线模块的两条发图路径
 
@@ -167,8 +126,7 @@
 
 ## 定时任务
 
-- `apps/coop.js` 挂每分钟的 `sweep`（到期收队 + 到点提醒）；`apps/birthday.js` 挂**每天**一次，cron 由 `birthday.notifyHour` 生成（`0 0 <notifyHour> * * *`）—— 生日是一次性数据，扫第二遍只会重复读盘
-- `apps/report.js` 挂两条：`0 * * * * *` 落盘（`reportFlush`）与 `0 0 * * * *` 结算 + 到点发送（`reportSweep`）
+- `apps/coop.js` 挂每分钟的 `sweep`（到期收队 + 到点提醒）
 - `apps/route.js` **不挂任务**：路线图与总览图都是静态内容，没有任何要按时算的东西
 - cron 六段（秒在最前）
 - **高频 cron 必须写 `log: false`**：框架 `startTask()` 默认按 `mark` 级打「开始处理 / 完成」，每分钟的任务会把控制台刷满。降级后失败仍由 `sweep()` 内部的 `log("error")` 记录
@@ -189,5 +147,5 @@ node test/run.mjs
 - 新增回归前，先临时还原被修的代码确认它会转红，再恢复
 - **`modules/route/index.js` 要动态 import**：它 import 了 `components/base.js`，后者在模块求值时就抓 `globalThis.plugin`。套件必须先 `installFrameworkStubs()` 再 `await import(...)`，否则报「找不到框架的 plugin 基类」
 - **套件要能在两种目录里跑出同样结果**：独立 checkout（`D:\文件\...`，没有兄弟插件）与部署目录（`<bot根>/plugins/Together-Plugin`，旁边就是真实 miao）。凡是会 `import("../../miao-plugin/...")` 的代码，必须把加载器做成可注入（见 `gameNameOf` 的 `loadPlayer`），否则在部署目录会真的把 miao 加载进来 —— 断言可能全过，但进程不退出（miao 的模块持有句柄），表现为「套件超时被杀」
-- **`yaml` / `art-template` 由宿主提供，插件目录不声明依赖**：`components/config.js`、`guoba/index.js` 与两个套件直接 `import`，在 bot 里靠 bot 根解析；独立 checkout 与 CI 靠 `npm install --no-save` 临时装（不写 `package.json`、不生成锁文件）。**改 CI 时别删掉装依赖那一步**，否则 7 个套件会在 import 阶段 `ERR_MODULE_NOT_FOUND`
+- **`yaml` / `art-template` 由宿主提供，插件目录不声明依赖**：`components/config.js`、`guoba/index.js` 与两个套件直接 `import`，在 bot 里靠 bot 根解析；独立 checkout 与 CI 靠 `npm install --no-save` 临时装（不写 `package.json`、不生成锁文件）。**改 CI 时别删掉装依赖那一步**，否则 4 个套件会在 import 阶段 `ERR_MODULE_NOT_FOUND`
 - 细节见 `test/README.md`

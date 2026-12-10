@@ -17,12 +17,10 @@ export const helpCfg = {
   subTitle: "Together-Plugin · 全部指令一页",
 }
 
-/** 帮助图分五组：四个业务模块 + 帮助与运维 */
+/** 帮助图分三组：两个业务模块 + 帮助与运维 */
 const GROUPS = [
   { module: "coop", title: "联机" },
   { module: "route", title: "路线查询" },
-  { module: "birthday", title: "生日与周年" },
-  { module: "report", title: "群周报" },
   { module: "meta", title: "帮助与运维" },
 ]
 
@@ -43,8 +41,6 @@ const GROUPS = [
 const HELP_ORDER = {
   coop: ["coopBoard", "coopJoin", "coopLeave", "coopFinish", "coopDissolve", "coopSwitch"],
   route: ["routeMenu", "routeSwitch"],
-  birthday: ["birthdayList", "founding", "birthdaySwitch"],
-  report: ["reportShow", "reportSwitch"],
   meta: ["helpSelf", "updateSelf"],
 }
 
@@ -64,11 +60,6 @@ const HELP_DESC = {
   coopSwitch: "切换本群联机模块开关",
   routeMenu: "路线查询的总菜单",
   routeSwitch: "切换本群路线查询开关",
-  birthdaySwitch: "切换本群生日模块开关",
-  birthdayList: "看最近的日子；带日期登记，带「删除」清除",
-  founding: "设置本群建群日，决定建群周年",
-  reportShow: "最近一个完整周的群周报",
-  reportSwitch: "切换本群周报采集与发送",
   helpSelf: "就是这一页",
   updateSelf: "更新本插件（转发给框架的 #更新）",
 }

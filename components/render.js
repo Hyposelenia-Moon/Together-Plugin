@@ -4,7 +4,7 @@
  * 走框架的 `runtime.render(plugin, tpl, data, cfg)`（TRSS 的入口，`lib/plugins/runtime.js`），
  * 它负责算 `pluResPath` / `tplFile` / `saveId` 并调 puppeteer。
  *
- * 两条铁律（设计文档 D7 / §11.4）：
+ * 两条铁律（设计文档 D7 / §9）：
  *   1. 只有真拿到图片才回图，拿不到一律回退同源文本，绝不「静默无响应」
  *   2. 渲染失败**不重试**——重试会让群里出现两张图
  *
@@ -24,15 +24,12 @@ import { pluginVersion, yunzaiName, yunzaiVersion } from "./version.js"
 /**
  * 模板名（相对 resources/），与 resources/<dir>/<file>.html 一一对应
  *
- * 只列**本版本真的有模板**的：0.2.0 有帮助图与联机列表图，
- * 0.3.0 / 0.4.0 会依次补上 `birthday/card`、`report/weekly`。
+ * 只列**本版本真的有模板**的：帮助图、联机列表图、路线菜单图与五条总览图。
  * `test/render-template.test.mjs` 会逐个编译这里列出的模板，加一条就得有一份能编译的 html。
  */
 export const TPL = {
   help: "help/help",
   coop: "coop/board",
-  birthday: "birthday/card",
-  report: "report/weekly",
   /** 路线菜单：五条入口 + 词条分类（0.5.1 起，`#锄地指令` 用它） */
   route: "route/menu",
   /** 路线总览：五条总览命令共用一个模板，按 `group.kind` 分支（0.6.0 起） */

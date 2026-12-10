@@ -10,7 +10,6 @@ import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { COMMANDS, MODULES, PLUGIN, PRIORITY, REG, UPDATE_PRIORITY } from "../components/constants.js"
-import { config } from "../components/config.js"
 import { createChecker, installFrameworkStubs, must, pluginRoot, same } from "./_helper.mjs"
 
 /** 桩必须在 import 插件代码之前装好（base.js 求值时就要抓 globalThis.plugin） */
@@ -21,15 +20,13 @@ const { check, finish } = createChecker("导入冒烟")
 const mod = await import(pathToFileURL(path.join(pluginRoot, "index.js")).href)
 const apps = mod.apps ?? {}
 
-check("index.js 导出 apps，且七个入口都在", () => {
+check("index.js 导出 apps，且五个入口都在", () => {
   const names = Object.keys(apps).sort()
   must(names.length > 0, "apps 是空的")
   const expected = [
     "TogetherAdmin",
-    "TogetherBirthday",
     "TogetherCoop",
     "TogetherHelp",
-    "TogetherReport",
     "TogetherRoute",
     "TogetherUpdate",
   ]
@@ -62,7 +59,7 @@ check("每条 rule 的 reg 是正则、fnc 是类上真实存在的方法", () =
   }
 })
 
-check("七个 app 的 rule 合起来正好覆盖命令清单里的全部命令（不漏不重）", () => {
+check("五个 app 的 rule 合起来正好覆盖命令清单里的全部命令（不漏不重）", () => {
   const seen = []
   for (const AppClass of Object.values(apps)) {
     for (const rule of new AppClass().rule) {
@@ -84,8 +81,6 @@ check("命令清单里的 app 归属与真实挂载位置一致", () => {
   const expected = {
     coop: "TogetherCoop",
     route: "TogetherRoute",
-    birthday: "TogetherBirthday",
-    report: "TogetherReport",
     help: "TogetherHelp",
     admin: "TogetherAdmin",
     update: "TogetherUpdate",
@@ -125,11 +120,7 @@ check("每条 ready 命令的正则都能匹配自己的示例串", () => {
     helpSelf: "#联机帮助",
     coopSwitch: "#组队开关",
     routeSwitch: "#路线开关",
-    birthdaySwitch: "#生日开关",
-    birthdayList: "#生日 12-04",
-    founding: "#建群日 2024-01-01",
-    reportShow: "#周报",
-    reportSwitch: "#周报开关",
+
     updateSelf: "#联机更新",
   }
   const failed = []
@@ -149,11 +140,6 @@ check("#组队 不会误吃 #组队结束 / #组队解散 / #组队开关", () =
   must(REG.coopBoard.test("#组队 周本 今晚8点"), "#组队 应匹配带目标的形式")
 })
 
-check("#周报 与 #周报开关 各走各的（前者必须整串匹配）", () => {
-  must(REG.reportShow.test("#周报"), "#周报 应匹配")
-  must(!REG.reportShow.test("#周报开关"), "#周报 不该匹配 #周报开关")
-  must(REG.reportSwitch.test("#周报开关"), "#周报开关 应匹配")
-})
 
 check("#路线 与 #路线开关 各走各的（前者必须整串匹配）", () => {
   must(REG.routeQuery.test("#路线"), "#路线 应匹配不带参数的形式")
@@ -176,12 +162,12 @@ check("#锄地指令 与 #锄地挖矿指令 各走各的（都靠 `$` 锚定区
   must(!REG.routeMining.test("#锄地指令"), "#锄地挖矿指令 不该匹配 #锄地指令")
 })
 
-check("四个模块都在 MODULES 里，且每个模块的开关命令都 ready", () => {
+check("两个模块都在 MODULES 里，且每个模块的开关命令都 ready", () => {
   must(
-    same(MODULES, ["coop", "route", "birthday", "report"]),
-    `MODULES 应为 coop/route/birthday/report，实际 ${MODULES.join("、")}`,
+    same(MODULES, ["coop", "route"]),
+    `MODULES 应为 coop/route，实际 ${MODULES.join("、")}`,
   )
-  for (const key of ["coopSwitch", "routeSwitch", "birthdaySwitch", "reportSwitch"]) {
+  for (const key of ["coopSwitch", "routeSwitch"]) {
     const c = COMMANDS.find(x => x.key === key)
     must(c?.ready, `${key} 应标记为 ready`)
   }
@@ -266,16 +252,6 @@ await check("本插件目录不是 git 仓库时，更新命令给人话而不�
   must(/不是 git 仓库|找不到框架的更新模块|加载框架更新模块失败/.test(String(sent[0])), `应回人话提示，实际：${sent[0]}`)
 })
 
-await check("数据不足时 #周报 回人话而不是静默放行（不能 return false）", async () => {
-  /** 0.4.0 起没有「还没开放」的桩命令了，改验数据不足的降级：同样不能 return false */
-  const inst = new apps.TogetherReport()
-  inst.e = { isGroup: true, group_id: "100000001", user_id: "200000002", self_id: "300000003", msg: "#周报", reply: () => {} }
-  sent.length = 0
-  const out = await inst.reportShow()
-  must(out !== false, "数据不足时不该 return false（那会把命令让给别的插件）")
-  must(sent.length === 1, `应回一条消息，实际回了 ${sent.length} 条`)
-  must(/安静|还没.{0,2}采集到数据/.test(String(sent[0])), `应回数据不足的提示，实际：${sent[0]}`)
-})
 
 await check("模块开关关掉后命令放行给别的插件（return false）", async () => {
   const { toggle } = await import("../components/state.js")
@@ -369,7 +345,7 @@ check("高频 cron 一律 log:false，控制台不被「开始处理 / 完成」
    * 框架 `startTask()` 默认按 `mark` 级打两行（loader.js:566 / 572），
    * 每分钟跑的任务一天就是 2880 行。只允许「每天一次」的任务保留日志。
    */
-  for (const name of ["TogetherCoop", "TogetherBirthday", "TogetherReport"]) {
+  for (const name of ["TogetherCoop"]) {
     const inst = new apps[name]()
     const tasks = Array.isArray(inst.task) ? inst.task : [inst.task]
     for (const task of tasks) {
@@ -381,17 +357,6 @@ check("高频 cron 一律 log:false，控制台不被「开始处理 / 完成」
   }
 })
 
-check("生日扫描每天只跑一次，且小时取配置的 notifyHour", () => {
-  const inst = new apps.TogetherBirthday()
-  const tasks = Array.isArray(inst.task) ? inst.task : [inst.task]
-  must(tasks.length === 1, `生日 app 应只挂一条任务，实际 ${tasks.length} 条`)
-  const [sec, minute, hour, day, month, weekday] = tasks[0].cron.trim().split(/\s+/)
-  must(sec === "0" && minute === "0", `生日扫描应在整点整分触发，实际 ${tasks[0].cron}`)
-  must(day === "*" && month === "*" && weekday === "*", `生日扫描应是每天一次，实际 ${tasks[0].cron}`)
-  const hourNum = Number(hour)
-  must(Number.isInteger(hourNum) && hourNum >= 0 && hourNum <= 23, `生日扫描的小时应是 0–23，实际 ${hour}`)
-  must(hourNum === Number(config.birthday.notifyHour), `生日扫描的小时应等于 notifyHour，实际 ${hour}`)
-})
 
 check("仓库里没有残留的临时/脏文件（data/ 与 config/config.yaml 不入库）", () => {
   const gitignore = fs.readFileSync(path.join(pluginRoot, ".gitignore"), "utf8")

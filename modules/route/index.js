@@ -5,7 +5,7 @@
  * 词条表在 `catalog.js`（唯一来源）、匹配规则在 `query.js`（纯函数）、
  * 文案在 `text.js`、图片数据在 `view.js`。`apps/route.js` 里每个 rule 只是转发到这里。
  *
- * **两种图，两条路**（设计文档 §16.1）：
+ * **两种图，两条路**（设计文档 D7 与 §9）：
  *   - **词条路线图**是别人画好的静态图片，`segment.image` 直接发原图，
  *     省掉 puppeteer，也省掉 miao 资源依赖（`query()` 走这条）
  *   - **总览图与菜单图**是本插件自己画的索引页，走 `components/render.js` 的模板链

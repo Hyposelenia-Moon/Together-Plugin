@@ -1,3 +1,17 @@
+# 0.9.0
+
+**移除生日与周年、群周报两个模块**，插件收敛为「联机 + 路线」。配置 22 → 10 项、命令 21 → 16 条、套件 22 → 13 套。
+
+- 删除 `modules/birthday/`、`modules/report/`、`apps/birthday.js`、`apps/report.js`、`resources/birthday/`、`resources/report/`、`guoba/birthday.js`、`guoba/report.js`
+- 命令：删掉 `#生日` / `#建群日` / `#生日开关` / `#周报` / `#周报开关`；`MODULES` 收敛为 `["coop", "route"]`
+- 配置：`DEFAULTS` / `FIELD_RANGES` / `defSet/config.yaml` / `config/config.yaml.example` / 锅巴 schema 同步只剩联机 9 项 + 路线 1 项
+- 渲染：`TPL` 去掉 `birthday/card` 与 `report/weekly`；帮助页分组由 5 个减到 3 个
+- 时间工具：删除只服务于周报与生日的 `isoWeekOf` / `weekId` / `weekStart` / `weekRange` 及其私有辅助函数
+- 常量：`LIMITS` 去掉周报候选环、高能片段、`sent` 上限等 7 个只服务旧模块的项
+- 显示名 `PLUGIN_TITLE` → 「联机 · 路线」，`PLUGIN_DSC` → 「联机组队、路线查询」，`package.json` 的 description 同步
+- 套件：删除 `birthday-{state,store,text,view}`、`report-{record,aggregate,highlight,store}`、`illustration` 共 9 套；余下 13 套的断言同步（`smoke-imports` 27 项、`config`、`guoba-schema`、`render-template`、`at-guard` 的 app 数与示例串）
+- 文档：删除 `docs/模块-生日与周年.md`、`docs/模块-周报.md`；`AGENTS.md` / `README.md` / `docs/架构.md` / `docs/功能与命令.md` / `docs/配置与锅巴.md` / `docs/模块-出图与风格.md` / `docs/设计文档.md` / `docs/待办与规划.md` / `test/README.md` / `.github/workflows/ci.yml` 同步
+
 # 0.8.0
 
 **`@` 别的 bot 时不再截胡**；路线模块补齐指南图备注、支持多图词条，用户可见文案统一为书面表述。

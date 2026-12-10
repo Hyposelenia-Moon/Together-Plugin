@@ -27,7 +27,7 @@ const SELF_ID = "300000003"
 /** 群里另一个机器人（路线查询 bot 的真实号） */
 const OTHER_BOT = "2854209544"
 
-/** 从七个 app 里挑出「能直接喂事件跑」的 rule：跳过 master 权限的，避免桩里没有 isMaster */
+/** 从五个 app 里挑出「能直接喂事件跑」的 rule：跳过 master 权限的，避免桩里没有 isMaster */
 const runnable = []
 for (const [name, AppClass] of Object.entries(apps)) {
   for (const rule of new AppClass().rule) {
@@ -51,13 +51,13 @@ async function run(fnc, event) {
   return { out, replied: sent.length }
 }
 
-check("七个 app 的 handler 都挂了转发守卫（至少 15 个可运行入口）", () => {
-  must(runnable.length >= 15, `可运行的入口只有 ${runnable.length} 个，取样不足`)
+check("五个 app 的 handler 都挂了转发守卫（至少 13 个可运行入口）", () => {
+  must(runnable.length >= 13, `可运行的入口只有 ${runnable.length} 个，取样不足`)
 })
 
 await check("被 @ 的是别的 bot：所有命令都不接、也不回消息", async () => {
   /** 框架 `dealText()` 之后的真实形态：`@2854209544 /单人采集指令` → `#单人采集指令` */
-  const samples = ["#单人采集指令", "#上限与刷新", "#锄地挖矿指令", "#联机帮助", "#组队", "#生日 胡桃", "#周报", "#锄地指令"]
+  const samples = ["#单人采集指令", "#上限与刷新", "#锄地挖矿指令", "#联机帮助", "#组队", "#组队结束 1", "#锄地指令"]
   for (const { name, fnc } of runnable) {
     for (const msg of samples) {
       const e = makeEvent({ msg, selfId: SELF_ID })

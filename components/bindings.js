@@ -1,7 +1,7 @@
 /**
  * D6 三段信息：群昵称 / 原神 UID / 游戏昵称
  *
- * 三段都**只用于渲染**，取不到就给降级值，绝不阻塞出图（设计文档 §13）：
+ * 三段都**只用于渲染**，取不到就给降级值，绝不阻塞出图（设计文档 §11 降级矩阵）：
  *
  *   群昵称    e.group.pickMember(qq)?.card || nickname   → 失败回落 `QQ <尾号>`
  *   UID       Redis `Yz:genshin:mys:qq-uid:<qq>`，回退 `genshin:id-uid:<qq>`（同 miao ProfileRank 的读法）

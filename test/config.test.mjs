@@ -79,10 +79,10 @@ check("defSet 渲染后能解析回 YAML，且值原样往返", () => {
 })
 
 check("renderDefSet 用传入的值覆盖模板（而不是永远回默认值）", () => {
-  const text = renderDefSet({ "coop.capacity": 2, "report.topN": 10 }, defSetText)
+  const text = renderDefSet({ "coop.capacity": 2, "coop.maxTeams": 9 }, defSetText)
   const parsed = YAML.parse(text)
   must(parsed.coop.capacity === 2, `coop.capacity 应为 2，实际 ${parsed.coop.capacity}`)
-  must(parsed.report.topN === 10, `report.topN 应为 10，实际 ${parsed.report.topN}`)
+  must(parsed.coop.maxTeams === 9, `coop.maxTeams 应为 9，实际 ${parsed.coop.maxTeams}`)
 })
 
 check("yamlValue 会把危险字符包成合法 YAML", () => {
@@ -122,11 +122,11 @@ check("布尔字段能吃下手写 YAML 的字符串写法", () => {
 })
 
 check("validate 会把坏值换回默认并保留好值", () => {
-  const out = validate({ coop: { capacity: 99, maxTeams: 3 }, report: { topN: 7 } })
+  const out = validate({ coop: { capacity: 99, maxTeams: 3, ttlMinutes: 240 } })
   must(out.coop.capacity === DEFAULTS.coop.capacity, "越界的 capacity 应退回默认")
   must(out.coop.maxTeams === 3, "合法的 maxTeams 应保留")
-  must(out.report.topN === 7, "合法的 topN 应保留")
-  must(out.report.sendHour === DEFAULTS.report.sendHour, "缺失的键应补默认值")
+  must(out.coop.ttlMinutes === 240, "合法的 ttlMinutes 应保留")
+  must(out.coop.remindBeforeMinutes === DEFAULTS.coop.remindBeforeMinutes, "缺失的键应补默认值")
 })
 
 check("merge 不吞 undefined / null（那是「没写」，不是「写成空」）", () => {
@@ -184,7 +184,7 @@ check("ensureConfig 不会覆盖已存在的配置", () => {
 check("moduleEnabled：群级显式值优先于全局配置", () => {
   const state = { schema: 1, groups: { 100000001: { coop: false } } }
   must(moduleEnabled(state, "100000001", "coop") === false, "群里关过的应返回 false")
-  must(moduleEnabled(state, "100000001", "birthday") === true, "没切换过的应跟随全局 true")
+  must(moduleEnabled(state, "100000001", "route") === true, "没切换过的应跟随全局 true")
   must(moduleEnabled(state, "999", "coop") === true, "没出现过的群应跟随全局 true")
   must(moduleEnabled({}, "999", "coop") === true, "没有 state 时应跟随全局 true")
 })

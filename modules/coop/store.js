@@ -2,7 +2,7 @@
  * 联机数据读写：`data/coop/<groupId>.json`
  *
  * 只做「读 → 交给状态机 → 写回」这一层，业务规则全在 `state.js`（纯函数）。
- * 原子写、坏文件重建、群级锁都来自 `components/json-file.js`（设计文档 §5.5）。
+ * 原子写、坏文件重建、群级锁都来自 `components/json-file.js`（设计文档 §5.4）。
  */
 import path from "node:path"
 import { dataDir } from "../../components/config.js"

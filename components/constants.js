@@ -8,8 +8,8 @@ import fs from "node:fs"
 import path from "node:path"
 
 export const PLUGIN = "Together-Plugin"
-export const PLUGIN_TITLE = "联机 · 路线 · 生日 · 周报"
-export const PLUGIN_DSC = "联机组队、路线查询、生日与周年、群周报"
+export const PLUGIN_TITLE = "联机 · 路线"
+export const PLUGIN_DSC = "联机组队、路线查询"
 /**
  * 模块命令统一优先级：**排在所有外部插件之前**（数字越小越先跑）
  *
@@ -53,22 +53,8 @@ export const LIMITS = {
   recentMax: 20,
   /** stats.goals 保留的目标种类 */
   goalsTop: 5,
-  /** 周报候选环：只存 id/qq/时间/长度/被回复数，不存正文 */
-  msgRingMax: 1500,
-  /** birthday.sent 每天最多记多少条 */
-  sentMaxPerDay: 100,
-  /** 周报单条消息计入的字符上限 */
-  charsPerMsgMax: 500,
-  /** 高能片段取前几条 */
-  highlightTop: 3,
-  /** 高能片段原文截断长度 */
-  highlightLen: 24,
-  /** #生日 列表最多几行 */
-  birthdayListMax: 10,
   /** 群级锁等待上限（毫秒） */
   lockWaitMs: 10000,
-  /** 周报内存计数落盘间隔（毫秒） */
-  flushIntervalMs: 60000,
   /** 头像缓存上限（条）与单张超时（毫秒），§11.2 */
   avatarCacheMax: 500,
   avatarTimeoutMs: 5000,
@@ -270,61 +256,6 @@ export const COMMANDS = [
     desc: "切换本群联机模块开关",
   },
   {
-    key: "birthdaySwitch",
-    module: "birthday",
-    cmd: "#生日开关",
-    app: "admin",
-    who: "master",
-    out: "文本",
-    ready: true,
-    reg: /^#生日开关$/,
-    desc: "切换本群生日模块开关",
-  },
-  {
-    key: "birthdayList",
-    module: "birthday",
-    cmd: "#生日 [日期 | 删除]",
-    app: "birthday",
-    who: "所有人",
-    out: "文本",
-    ready: true,
-    reg: /^#生日(?:\s+(.+))?$/,
-    desc: "不带参数看最近的日子（最多 10 行）；带日期登记，带「删除」清除",
-  },
-  {
-    key: "founding",
-    module: "birthday",
-    cmd: "#建群日 <YYYY-MM-DD>",
-    app: "birthday",
-    who: "master",
-    out: "文本",
-    ready: true,
-    reg: /^#建群日\s+(\d{4}-\d{2}-\d{2})$/,
-    desc: "设置本群建群日，决定建群周年",
-  },
-  {
-    key: "reportShow",
-    module: "report",
-    cmd: "#周报",
-    app: "report",
-    who: "所有人",
-    out: "图",
-    ready: true,
-    reg: /^#周报$/,
-    desc: "最近一个完整周的群周报",
-  },
-  {
-    key: "reportSwitch",
-    module: "report",
-    cmd: "#周报开关",
-    app: "admin",
-    who: "master",
-    out: "文本",
-    ready: true,
-    reg: /^#周报开关$/,
-    desc: "切换本群周报采集与发送",
-  },
-  {
     key: "updateSelf",
     module: "meta",
     cmd: "#联机更新",
@@ -355,9 +286,9 @@ export const REG = Object.fromEntries(COMMANDS.map(c => [c.key, c.reg]))
 export const READY_COMMANDS = COMMANDS.filter(c => c.ready)
 
 /** 各模块的固定键，state.json 与开关命令共用（顺序即开关命令回执里的列举顺序） */
-export const MODULES = ["coop", "route", "birthday", "report"]
+export const MODULES = ["coop", "route"]
 
-export const MODULE_TITLES = { coop: "联机", route: "路线", birthday: "生日", report: "周报" }
+export const MODULE_TITLES = { coop: "联机", route: "路线" }
 
 /**
  * miao 资源根目录（绝对路径）

@@ -1,4 +1,4 @@
-/** `#组队开关` / `#路线开关` / `#生日开关` / `#周报开关` —— 群级模块开关（master） */
+/** `#组队开关` / `#路线开关` —— 群级模块开关（master） */
 import { AppBase } from "../components/base.js"
 import { PLUGIN_DSC, PLUGIN, PRIORITY, REG, MODULE_TITLES, MODULES } from "../components/constants.js"
 import { config, moduleEnabled } from "../components/config.js"
@@ -14,8 +14,6 @@ export class TogetherAdmin extends AppBase {
       rule: [
         { reg: REG.coopSwitch, fnc: "coopSwitch", permission: "master" },
         { reg: REG.routeSwitch, fnc: "routeSwitch", permission: "master" },
-        { reg: REG.birthdaySwitch, fnc: "birthdaySwitch", permission: "master" },
-        { reg: REG.reportSwitch, fnc: "reportSwitch", permission: "master" },
       ],
     })
   }
@@ -26,14 +24,6 @@ export class TogetherAdmin extends AppBase {
 
   async routeSwitch() {
     return this.safe(() => this.switchModule("route"))
-  }
-
-  async birthdaySwitch() {
-    return this.safe(() => this.switchModule("birthday"))
-  }
-
-  async reportSwitch() {
-    return this.safe(() => this.switchModule("report"))
   }
 
   /**

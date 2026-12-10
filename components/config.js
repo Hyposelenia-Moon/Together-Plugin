@@ -56,22 +56,7 @@ export const DEFAULTS = {
   route: {
     enabled: true,
   },
-  birthday: {
-    enabled: true,
-    notifyHour: 9,
-    cardEnabled: true,
-    joinAnniversary: true,
-  },
-  report: {
-    enabled: true,
-    autoSend: true,
-    sendWeekday: 1,
-    sendHour: 9,
-    topN: 5,
-    highlight: true,
-    showContent: true,
-    minMessages: 30,
-  },
+
 }
 
 /**
@@ -86,11 +71,6 @@ export const FIELD_RANGES = {
   "coop.goalMaxLength": { min: 4, max: 20, step: 1 },
   "coop.scheduleMaxDays": { min: 1, max: 30, step: 1 },
   "coop.remindBeforeMinutes": { min: 0, max: 120, step: 1 },
-  "birthday.notifyHour": { min: 0, max: 23, step: 1 },
-  "report.sendWeekday": { min: 1, max: 7, step: 1 },
-  "report.sendHour": { min: 0, max: 23, step: 1 },
-  "report.topN": { min: 3, max: 10, step: 1 },
-  "report.minMessages": { min: 0, max: 1000, step: 1 },
 }
 
 /** 全部配置字段（点分路径，顺序即锅巴面板顺序） */

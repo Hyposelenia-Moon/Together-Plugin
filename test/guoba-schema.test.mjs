@@ -50,12 +50,12 @@ check("每个字段都有 label 与 component", () => {
   }
 })
 
-check("四个模块各有一个 SOFT_GROUP_BEGIN 分组头", () => {
+check("两个模块各有一个 SOFT_GROUP_BEGIN 分组头", () => {
   const heads = schemas.filter(s => s.component === "SOFT_GROUP_BEGIN").map(s => s.label)
-  must(heads.length === 4, `应有 4 个分组头，实际 ${heads.length}：${heads.join("、")}`)
+  must(heads.length === 2, `应有 2 个分组头，实际 ${heads.length}：${heads.join("、")}`)
   must(
-    same(heads, ["联机", "路线查询", "生日与周年", "群周报"]),
-    `分组头应为 联机 / 路线查询 / 生日与周年 / 群周报，实际 ${heads.join("、")}`,
+    same(heads, ["联机", "路线查询"]),
+    `分组头应为 联机 / 路线查询，实际 ${heads.join("、")}`,
   )
 })
 
@@ -117,15 +117,15 @@ await check("setConfigData 能把改过的值写进配置文件并立即生效",
   const Result = makeResult()
   const before = fs.readFileSync(process.env.TOGETHER_CONFIG, "utf8")
   const res = await support.configInfo.setConfigData(
-    { "coop.capacity": 2, "report.topN": 8 },
+    { "coop.capacity": 2, "coop.maxTeams": 8 },
     { Result },
   )
   must(res.type === "ok", `保存应成功，实际 ${res.type}：${res.msg}`)
   const parsed = readCurrentConfigWithStatus().config
   must(parsed.coop.capacity === 2, `coop.capacity 应为 2，实际 ${parsed.coop.capacity}`)
-  must(parsed.report.topN === 8, `report.topN 应为 8，实际 ${parsed.report.topN}`)
+  must(parsed.coop.maxTeams === 8, `coop.maxTeams 应为 8，实际 ${parsed.coop.maxTeams}`)
   /** 没提交的键不能被抹成默认值 */
-  must(parsed.birthday.notifyHour === DEFAULTS.birthday.notifyHour, "没提交的字段应保持原值")
+  must(parsed.coop.ttlMinutes === DEFAULTS.coop.ttlMinutes, "没提交的字段应保持原值")
   fs.writeFileSync(process.env.TOGETHER_CONFIG, before, "utf8")
   const { reloadConfig } = await import("../components/config.js")
   reloadConfig()

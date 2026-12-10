@@ -1,7 +1,7 @@
 /**
  * 路线模块的 view model
  *
- * 与 `coop/view.js` / `birthday/view.js` / `report/view.js` 同构：**只组装数据**，
+ * 与 `coop/view.js` 同构：**只组装数据**，
  * 不拼 HTML、不看配置、不做文案判断（句子在 `text.js`，固定串在 `constants.js`）。
  *
  * 两张图：
@@ -9,7 +9,7 @@
  *   - `boardData()`：五条总览命令各自的正文页（0.6.0 起全部是 HTML 出图）
  *
  * 菜单只列「五条入口 + 九个分类」，**不列 158 条词条**：全列出来会有 3000px 高，
- * 而且词条本来就该走 `#路线 <词条>` 一条条查（设计文档 §16.3 的三级结构）。
+ * 而且词条本来就该走 `#路线 <词条>` 一条条查（设计文档 D5 的三级结构）。
  */
 import { BOARDS, CATEGORIES, DOCS, ENTRIES, LIMITS, entriesByRefresh, entriesOf, REFRESH } from "./catalog.js"
 import { BOARD_HINTS, BOARD_TIPS, MENU_TIP, PENDING_TEXT } from "./constants.js"

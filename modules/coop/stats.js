@@ -1,7 +1,7 @@
 /**
  * 收队统计：`data/coop/<gid>.json` 的 `stats` 与 `recent`
  *
- * 口径（设计文档 §5.1 / §7.4）：
+ * 口径（设计文档 §5.1 / §8）：
  *   - `stats` **只由 `done` 写入**；`expired` 与「解散」都不计
  *   - `goals` 只保留 top 5（按次数降序，次数相同按目标名升序，保证结果稳定）
  *   - `plays` 无上限，`lastPlayAt` 取最大值

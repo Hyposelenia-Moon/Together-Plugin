@@ -29,31 +29,3 @@ coop:
 route:
   # 路线查询总开关
   enabled: true
-
-birthday:
-  # 生日模块总开关
-  enabled: true
-  # 每天几点发贺卡（0–23）
-  notifyHour: 9
-  # 是否自动发贺卡（关 = 只登记不打扰）
-  cardEnabled: true
-  # 是否把入群周年算作日子
-  joinAnniversary: true
-
-report:
-  # 周报采集总开关
-  enabled: true
-  # 是否到点自动发周报
-  autoSend: true
-  # 周几发（1 = 周一 … 7 = 周日）
-  sendWeekday: 1
-  # 几点发（0–23）
-  sendHour: 9
-  # 活跃榜人数（3–10）
-  topN: 5
-  # 是否统计高能片段候选
-  highlight: true
-  # 周报里是否展示片段原文
-  showContent: true
-  # 低于多少条不出周报（0–1000）
-  minMessages: 30
