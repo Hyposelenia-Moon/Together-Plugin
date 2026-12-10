@@ -64,10 +64,10 @@ export function joinable(team, now) {
 export function createTeam(data, { qq, goal, kind = "now", startAt = null, now, capacity = 4, ttlMinutes = 120, maxTeams = 5 }) {
   const gid = data.group
   const mine = teamOfMember(data, qq)
-  if (mine) return fail(data, `你已经在 #${mine.id}「${mine.goal}」里了，先 #下车 再开新的~`)
+  if (mine) return fail(data, `你已在 #${mine.id}「${mine.goal}」中，请先 #下车 再发起新的队伍。`)
 
   if (activeTeams(data).length >= maxTeams)
-    return fail(data, `本群已有 ${maxTeams} 队，先 #组队结束 一队再开~`)
+    return fail(data, `本群已有 ${maxTeams} 队，请先 #组队结束 一队再发起。`)
 
   const id = Number(data.nextId) || 1
   const created = Number(now)
@@ -99,27 +99,27 @@ export function createTeam(data, { qq, goal, kind = "now", startAt = null, now, 
 /** 上车 */
 export function joinTeam(data, { qq, id = null, now }) {
   const mine = teamOfMember(data, qq)
-  if (mine) return fail(data, `你已经在 #${mine.id}「${mine.goal}」里了，先 #下车 再上别的~`)
+  if (mine) return fail(data, `你已在 #${mine.id}「${mine.goal}」中，请先 #下车 再加入其他队伍。`)
 
   let team
   if (id === null || id === undefined) {
     team = soleActiveTeam(data)
     if (!team) {
       const list = activeTeams(data)
-      if (!list.length) return fail(data, "本群现在没有进行中的队伍，发 #组队 周本 开一车~")
-      return fail(data, `本群有 ${list.length} 队在等人，带上编号：#上车 ${list[0].id}`)
+      if (!list.length) return fail(data, "本群暂无进行中的队伍，发送 #组队 周本 可发起一队。")
+      return fail(data, `本群有 ${list.length} 队正在等人，请带上编号：#上车 ${list[0].id}`)
     }
   } else {
     team = findTeam(data, id)
-    if (!team) return fail(data, `没有 #${id} 这一队，发 #组队 看看现有的~`)
+    if (!team) return fail(data, `未找到 #${id} 这一队，发送 #组队 可查看现有队伍。`)
   }
 
-  if (team.status === STATUS.full) return fail(data, `#${team.id} 已经满员了，看看别的车~`)
-  if (!JOINABLE.has(team.status)) return fail(data, `#${team.id} 已经结束了~`)
-  if (Number(team.expireAt) <= Number(now)) return fail(data, `#${team.id} 已经过期了，重新开一车吧~`)
+  if (team.status === STATUS.full) return fail(data, `#${team.id} 已满员，请查看其他队伍。`)
+  if (!JOINABLE.has(team.status)) return fail(data, `#${team.id} 已结束。`)
+  if (Number(team.expireAt) <= Number(now)) return fail(data, `#${team.id} 已过期，请重新发起队伍。`)
   if ((team.members ?? []).length >= Number(team.capacity)) {
     team.status = STATUS.full
-    return fail(data, `#${team.id} 刚好满员了，晚了一步~`)
+    return fail(data, `#${team.id} 刚好满员，晚了一步。`)
   }
 
   team.members = [...(team.members ?? []), { qq: String(qq), at: Number(now) }]
@@ -133,12 +133,12 @@ export function leaveTeam(data, { qq, id = null, now }) {
   let team = id === null || id === undefined ? teamOfMember(data, qq) : findTeam(data, id)
 
   if (!team) {
-    if (id === null || id === undefined) return fail(data, "你不在任何队伍里~")
-    return fail(data, `没有 #${id} 这一队~`)
+    if (id === null || id === undefined) return fail(data, "你不在任何队伍中。")
+    return fail(data, `未找到 #${id} 这一队。`)
   }
 
   const isMember = (team.members ?? []).some(m => String(m.qq) === String(qq))
-  if (!isMember) return fail(data, `你不在 #${team.id} 里~`)
+  if (!isMember) return fail(data, `你不在 #${team.id} 中。`)
 
   const rest = (team.members ?? []).filter(m => String(m.qq) !== String(qq))
 
@@ -171,9 +171,9 @@ export function leaveTeam(data, { qq, id = null, now }) {
  */
 export function finishTeam(data, { qq, id, now, allow = true }) {
   const team = findTeam(data, id)
-  if (!team) return fail(data, `没有 #${id} 这一队~`)
-  if (!allow) return fail(data, `只有发起人或管理能结束 #${team.id}~`)
-  if (!JOINABLE.has(team.status) && team.status !== STATUS.full) return fail(data, `#${team.id} 已经结束了~`)
+  if (!team) return fail(data, `未找到 #${id} 这一队。`)
+  if (!allow) return fail(data, `仅发起人或管理员可结束 #${team.id}。`)
+  if (!JOINABLE.has(team.status) && team.status !== STATUS.full) return fail(data, `#${team.id} 已结束。`)
 
   team.status = STATUS.done
   data.teams = (data.teams ?? []).filter(t => t.id !== team.id)
@@ -186,9 +186,9 @@ export function finishTeam(data, { qq, id, now, allow = true }) {
 /** 解散（`#组队解散`）：进 recent，**不计 stats** */
 export function dissolveTeam(data, { qq, id, now, allow = true }) {
   const team = findTeam(data, id)
-  if (!team) return fail(data, `没有 #${id} 这一队~`)
-  if (!allow) return fail(data, `只有发起人或管理能解散 #${team.id}~`)
-  if (!JOINABLE.has(team.status) && team.status !== STATUS.full) return fail(data, `#${team.id} 已经结束了~`)
+  if (!team) return fail(data, `未找到 #${id} 这一队。`)
+  if (!allow) return fail(data, `仅发起人或管理员可解散 #${team.id}。`)
+  if (!JOINABLE.has(team.status) && team.status !== STATUS.full) return fail(data, `#${team.id} 已结束。`)
 
   team.status = STATUS.dissolved
   data.teams = (data.teams ?? []).filter(t => t.id !== team.id)

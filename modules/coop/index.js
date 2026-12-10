@@ -23,7 +23,7 @@ const coopCfg = () => config?.coop ?? {}
 /** 群号，私聊直接拒绝（本模块只在群里工作） */
 function needGroup(ctx) {
   const gid = ctx.groupId
-  if (!gid) throw new ValidationError("这条命令要在群里用~")
+  if (!gid) throw new ValidationError("该命令仅支持在群聊中使用。")
   return gid
 }
 
@@ -151,7 +151,7 @@ export async function finish(ctx, e, raw) {
         result: {
           ok: false,
           changed: false,
-          reason: id === null ? "你不在任何队伍里，带上编号：#组队结束 1" : `没有 #${id} 这一队~`,
+          reason: id === null ? "你不在任何队伍里，请带上编号：#组队结束 1" : `未找到 #${id} 这一队。`,
         },
       }
     }
@@ -176,7 +176,7 @@ export async function dissolve(ctx, e, raw) {
         result: {
           ok: false,
           changed: false,
-          reason: id === null ? "你不在任何队伍里，带上编号：#组队解散 1" : `没有 #${id} 这一队~`,
+          reason: id === null ? "你不在任何队伍里，请带上编号：#组队解散 1" : `未找到 #${id} 这一队。`,
         },
       }
     }

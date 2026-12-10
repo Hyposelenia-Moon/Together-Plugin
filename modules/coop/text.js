@@ -16,9 +16,9 @@ export function createdText(team, { now = Date.now() } = {}) {
   if (team.kind === "scheduled")
     return [
       `已约好 #${team.id}「${team.goal}」，${formatSchedule(team.startAt, now)} 开始（${relativeLabel(team.startAt, now)}）。`,
-      `${cap} 人车，发 #上车 ${team.id} 占位~`,
+      `${cap} 人车，发送 #上车 ${team.id} 占位。`,
     ].join("\n")
-  return `已开队 #${team.id}「${team.goal}」，${cap} 人车，发 #上车 ${team.id} 加入~（${formatRemain(team.expireAt, now)}）`
+  return `已开队 #${team.id}「${team.goal}」，${cap} 人车，发送 #上车 ${team.id} 加入（${formatRemain(team.expireAt, now)}）。`
 }
 
 /** 上车回执 */
@@ -27,9 +27,9 @@ export function joinedText(team, { now = Date.now() } = {}) {
   const cap = Number(team.capacity)
   const left = Math.max(0, cap - count)
   const head = `已上 #${team.id}「${team.goal}」（${count}/${cap}）`
-  if (left === 0) return `${head}，满员啦，人齐就出发~`
-  if (team.kind === "scheduled") return `${head}，${formatSchedule(team.startAt, now)} 开始，还差 ${left} 人~`
-  return `${head}，还差 ${left} 人，发 #上车 ${team.id} 拉人~`
+  if (left === 0) return `${head}，已满员，人齐即可出发。`
+  if (team.kind === "scheduled") return `${head}，${formatSchedule(team.startAt, now)} 开始，还差 ${left} 人。`
+  return `${head}，还差 ${left} 人，发送 #上车 ${team.id} 可邀请他人。`
 }
 
 /** 下车回执 */
@@ -42,7 +42,7 @@ export function leftText(team, { ownerMoved = false, autoDissolved = false } = {
 
 /** 收车回执 */
 export const finishedText = (team, members) =>
-  `#${team.id}「${team.goal}」已收车，共 ${members} 人，已记进本群战绩~`
+  `#${team.id}「${team.goal}」已收车，共 ${members} 人，已计入本群战绩。`
 
 /** 解散回执 */
 export const dissolvedText = (team, members) =>
@@ -50,14 +50,14 @@ export const dissolvedText = (team, members) =>
 
 /** 到期回执（sweep 里发一次） */
 export const expiredText = (team, members) =>
-  `#${team.id}「${team.goal}」已过期（${members} 人），要一起玩就重新开一车吧~`
+  `#${team.id}「${team.goal}」已过期（${members} 人）。如需继续，请重新发起队伍。`
 
 /** 预约提醒（开始前 N 分钟） */
 export const remindText = (team, minutes) =>
-  `#${team.id}「${team.goal}」还有 ${minutes} 分钟就开始了，人齐了吗？`
+  `#${team.id}「${team.goal}」距开始还有 ${minutes} 分钟，请确认人员是否到齐。`
 
 /** 到点提醒 */
-export const startText = team => `#${team.id}「${team.goal}」该出发了~`
+export const startText = team => `#${team.id}「${team.goal}」已到开始时间，可以出发了。`
 
 /** 列表图的文本回退：与图同源，一队一行 */
 export function boardText(board) {

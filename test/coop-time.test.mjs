@@ -132,7 +132,7 @@ check("目标过长被拒绝", () => {
   const long = "周本".repeat(10)
   const r = parseCoopArg(long, { now: NOW, goalMaxLength: 12 })
   must(r.error, "超长目标应被拒绝")
-  must(/太长/.test(r.error), `错误文案应说明太长，实际：${r.error}`)
+  must(/过长/.test(r.error), `错误文案应说明过长，实际：${r.error}`)
 })
 
 check("空参数给引导语", () => {

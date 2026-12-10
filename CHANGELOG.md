@@ -11,6 +11,8 @@
 - 显示名 `PLUGIN_TITLE` → 「联机 · 路线」，`PLUGIN_DSC` → 「联机组队、路线查询」，`package.json` 的 description 同步
 - 套件：删除 `birthday-{state,store,text,view}`、`report-{record,aggregate,highlight,store}`、`illustration` 共 9 套；余下 13 套的断言同步（`smoke-imports` 27 项、`config`、`guoba-schema`、`render-template`、`at-guard` 的 app 数与示例串）
 - 文档：删除 `docs/模块-生日与周年.md`、`docs/模块-周报.md`；`AGENTS.md` / `README.md` / `docs/架构.md` / `docs/功能与命令.md` / `docs/配置与锅巴.md` / `docs/模块-出图与风格.md` / `docs/设计文档.md` / `docs/待办与规划.md` / `test/README.md` / `.github/workflows/ci.yml` 同步
+- **文案统一**：联机模块的回执、拒绝理由、空状态与时间解析提示全部改为书面表述（去掉波浪号与「吧 / 啦」），与路线模块同一口径；帮助页四条命令说明同步
+- **头像超时**：`LIMITS.avatarTimeoutMs` 此前只是常量未接线，现接入 `avatarUrlOf()`——框架的头像接口挂住时按取不到处理，交给首字色块兜底，不再拖住整张列表图
 
 # 0.8.0
 

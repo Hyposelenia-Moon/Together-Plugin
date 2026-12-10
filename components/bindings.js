@@ -22,6 +22,32 @@ const CARD_TTL = 10 * 60 * 1000
 const cardCache = new Map()
 
 /** 头像缓存：qq → {url, at}；1 小时，失败也缓存（避免每次渲染都等超时） */
+/**
+ * 给可能挂住的框架调用加一个时间上限
+ *
+ * 头像走的是框架的 `pickMember()` / `getAvatarUrl()`，底层是网络请求；接口不响应时
+ * 整个列表图会一直等。超时按「取不到」处理，交给首字色块兜底（`LIMITS.avatarTimeoutMs`）。
+ */
+function withTimeout(promise, ms) {
+  return new Promise(resolve => {
+    /**
+     * 计时器在**结算时清掉**，不要 `unref()`：`unref` 之后如果事件循环里没有别的活儿，
+     * 进程会先退出，这个 Promise 就永远不结算（套件会报 unsettled top-level await）。
+     */
+    const timer = setTimeout(() => resolve(""), ms)
+    Promise.resolve(promise).then(
+      value => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      () => {
+        clearTimeout(timer)
+        resolve("")
+      },
+    )
+  })
+}
+
 const AVATAR_TTL = 60 * 60 * 1000
 const avatarCache = new Map()
 
@@ -126,7 +152,7 @@ export async function groupNickname(e, qq, { now = Date.now() } = {}) {
  * 失败给空串，模板回落成 48px 圆形色块 + 昵称首字（§13 降级矩阵）。
  * 超时也按失败缓存，避免每次渲染都等满 5 秒。
  */
-export async function avatarUrlOf(e, qq, { now = Date.now() } = {}) {
+export async function avatarUrlOf(e, qq, { now = Date.now(), timeoutMs = LIMITS.avatarTimeoutMs } = {}) {
   const id = String(qq ?? "").trim()
   if (!id) return ""
 
@@ -136,8 +162,8 @@ export async function avatarUrlOf(e, qq, { now = Date.now() } = {}) {
   let url = ""
   try {
     /** `pickMember` 是异步的，漏掉 await 会让它抛的错变成未捕获拒绝 */
-    const member = await e?.group?.pickMember?.(id)
-    const raw = await member?.getAvatarUrl?.()
+    const member = await withTimeout(e?.group?.pickMember?.(id), timeoutMs)
+    const raw = await withTimeout(member?.getAvatarUrl?.(), timeoutMs)
     url = typeof raw === "string" && /^https?:\/\//.test(raw) ? raw : ""
   } catch {
     url = ""
@@ -156,12 +182,12 @@ export async function avatarUrlOf(e, qq, { now = Date.now() } = {}) {
  *   `uidText` / `nameText` 是**给模板直接用的展示串**（空值已换成灰标文案）
  *   `avatar` 是头像 URL，拿不到就是空串（模板回落成首字色块）
  */
-export async function bindingOf(e, qq, { now = Date.now(), showUid = true, loadPlayer } = {}) {
+export async function bindingOf(e, qq, { now = Date.now(), showUid = true, loadPlayer, timeoutMs } = {}) {
   const id = String(qq ?? "").trim()
   const [nickname, uid, avatar] = await Promise.all([
     groupNickname(e, id, { now }),
     uidOf(id),
-    avatarUrlOf(e, id, { now }),
+    avatarUrlOf(e, id, { now, timeoutMs }),
   ])
   const gameName = uid ? await gameNameOf(uid, { now, loadPlayer }) : ""
   return {

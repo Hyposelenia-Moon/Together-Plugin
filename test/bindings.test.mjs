@@ -234,6 +234,15 @@ await check("头像：只认 https?:// 开头的 URL", async () => {
   same(await avatarUrlOf(bad, QQ, { now: NOW }), "", "非 http(s) 一律当取不到")
 })
 
+await check("头像：接口挂住时按时超时，返回空串而不是拖住出图", async () => {
+  clearBindingsCache()
+  /** 永远不 resolve 的 pickMember：只有超时机制能让它返回 */
+  const hang = { group: { pickMember: () => new Promise(() => {}) }, group_id: "100000001" }
+  const started = Date.now()
+  same(await avatarUrlOf(hang, QQ, { now: NOW, timeoutMs: 20 }), "", "挂住时应返回空串")
+  must(Date.now() - started < 1000, "超时后应立刻返回，不该等默认 5 秒")
+})
+
 await check("头像：取不到返回空串，不抛错", async () => {
   clearBindingsCache()
   same(await avatarUrlOf(fakeEvent({ avatar: null }), QQ, { now: NOW }), "")

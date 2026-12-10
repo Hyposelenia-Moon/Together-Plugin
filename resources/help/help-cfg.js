@@ -54,13 +54,13 @@ const HELP_ORDER = {
 const HELP_DESC = {
   coopFinish: "正常收车，计入战绩",
   coopDissolve: "直接解散，不计战绩",
-  coopBoard: "看本群队伍；带参数立即发起或预约",
-  coopJoin: "加入队伍；不写编号进唯一在跑的车",
-  coopLeave: "退出队伍；不写编号退自己在的那队",
+  coopBoard: "查看本群队伍；带参数可立即发起或预约",
+  coopJoin: "加入队伍；省略编号时加入唯一进行中的队伍",
+  coopLeave: "退出队伍；省略编号时退出自己所在的队伍",
   coopSwitch: "切换本群联机模块开关",
   routeMenu: "路线查询的总菜单",
   routeSwitch: "切换本群路线查询开关",
-  helpSelf: "就是这一页",
+  helpSelf: "查看本页帮助",
   updateSelf: "更新本插件（转发给框架的 #更新）",
 }
 

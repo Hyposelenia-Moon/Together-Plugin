@@ -189,7 +189,7 @@ export function parseCoopArg(arg, { now = nowMs(), goalMaxLength = 12, scheduleM
   const raw = String(arg ?? "").trim()
   const fail = (goal, error) => ({ goal, startAt: null, kind: "now", error })
 
-  if (!raw) return fail("", "说个目标吧，比如 #组队 周本~")
+  if (!raw) return fail("", "请写一个组队目标，例如 #组队 周本。")
 
   let goal = raw
   let startAt = null
@@ -209,12 +209,12 @@ export function parseCoopArg(arg, { now = nowMs(), goalMaxLength = 12, scheduleM
     break
   }
 
-  if ([...goal].length > goalMaxLength) return fail(goal, `目标太长了（最多 ${goalMaxLength} 字）~`)
+  if ([...goal].length > goalMaxLength) return fail(goal, `目标过长（最多 ${goalMaxLength} 字）。`)
   if (startAt === null) return { goal, startAt: null, kind: "now" }
 
-  if (startAt <= now) return fail(goal, "这个时间已经过去了，换一个吧~")
+  if (startAt <= now) return fail(goal, "该时间已经过去，请另选一个时间。")
   if (startAt - now > scheduleMaxDays * DAY_MS)
-    return fail(goal, `最多只能约到 ${scheduleMaxDays} 天后~`)
+    return fail(goal, `最多只能预约到 ${scheduleMaxDays} 天后。`)
 
   return { goal, startAt, kind: "scheduled" }
 }
@@ -222,7 +222,7 @@ export function parseCoopArg(arg, { now = nowMs(), goalMaxLength = 12, scheduleM
 /** 把正则匹配到的时间片段算成时间戳 */
 function buildStart(kind, m, now) {
   const p = parts(now)
-  const bad = "时间没看懂，试试 #组队 周本 明天 20:30~"
+  const bad = "无法识别该时间，例如 #组队 周本 明天 20:30。"
 
   if (kind === "relative") {
     const offset = RELATIVE_OFFSET[m[1]]
@@ -233,7 +233,7 @@ function buildStart(kind, m, now) {
     const dp = parts(dayTs)
     const startAt = stamp({ year: dp.year, month: dp.month, day: dp.day, hour, minute })
     /** 「今天 20:30」已过就是已过，不自动推到明天（用户明确说了今天） */
-    if (offset === 0 && startAt <= now) return { error: "今天这个点已经过了，换明天？" }
+    if (offset === 0 && startAt <= now) return { error: "今天的该时间已过，是否改到明天？" }
     return { startAt }
   }
 
