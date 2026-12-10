@@ -24,7 +24,7 @@ export const CATEGORIES = [
   { id: "mora", title: "摩拉路线", desc: "上限型锄地路线，按收益与难度分档" },
   { id: "monster", title: "普通怪物", desc: "每日获取上限 2000 只" },
   { id: "elite", title: "精英怪物", desc: "每日获取上限 400 只" },
-  { id: "combo", title: "多种怪物综合路线", desc: "一趟清掉好几种怪" },
+  { id: "combo", title: "多种怪物综合路线", desc: "一次串联多种敌人" },
   { id: "meat", title: "肉类", desc: "每日获取上限 200 只" },
   { id: "ore", title: "矿物", desc: "收益共享，无每日上限" },
   { id: "gather", title: "采集", desc: "单人采集，无每日上限" },
@@ -347,7 +347,7 @@ const GATHER_12H = build(
     ["gather-glow-marrow", "发光髓", ["髓"]],
     ["gather-eel", "鳗肉", ["鳗鱼"]],
     ["gather-boar", "蕈猪", ["蕈猪肉"]],
-    ["gather-hilichurl-herder", "丘丘驮兽（采集）", ["驮兽"], "与肉类里的「丘丘驮兽」是同一种怪，这里给的是采集路线"],
+    ["gather-hilichurl-herder", "丘丘驮兽（采集）", ["驮兽"], "与肉类分类中的「丘丘驮兽」为同一种敌人，此处提供的是采集路线"],
   ],
   { refresh: "12h" },
 )

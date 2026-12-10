@@ -113,12 +113,12 @@ const miningGroups = () => [
   chipGroup("摩拉路线", entriesOf("mora"), { note: "上限型精英怪锄地路线，按收益与难度分档" }),
   chipGroup("普通怪物", entriesOf("monster"), { note: "每日获取上限 2000 只" }),
   chipGroup("精英怪物", entriesOf("elite"), { note: "每日获取上限 400 只" }),
-  chipGroup("多种怪物综合路线", entriesOf("combo"), { note: "一趟清掉好几种怪" }),
+  chipGroup("多种怪物综合路线", entriesOf("combo"), { note: "一次串联多种敌人" }),
   chipGroup("肉类", entriesOf("meat"), {
-    note: "每日上限 200 只；上限指令 #上限与刷新；肉类四合一 / 镀金驮 / 丘丘驮兽 是肉类与材料混合路线",
+    note: "每日上限 200 只；上限指令 #上限与刷新；肉类四合一、镀金驮、丘丘驮兽属肉类与材料混合路线",
   }),
   chipGroup("矿物", entriesOf("ore"), {
-    note: "收益共享，无每日上限；富矿 / 速矿 / 精矿 是多种矿物效率路线，其余是单种矿物路线",
+    note: "收益共享，无每日上限；富矿、速矿、精矿属多种矿物效率路线，其余为单种矿物路线",
   }),
   chipGroup("数据参考", entriesOf("data"), { note: "数值与概率类资料" }),
 ]
@@ -129,7 +129,7 @@ const miningGroups = () => [
  * 46 小时特产那组的原图写的是「输入特产名称即可查询 / 除以下特产均有」。
  */
 const REFRESH_NOTES = {
-  "46h": "输入特产名称即可查询；除以下特产均有",
+  "46h": "输入特产名称即可查询；以下之外亦存在其他特产",
 }
 
 /** `#单人采集指令`：按刷新周期分组，末尾带常用料理 */

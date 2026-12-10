@@ -27,24 +27,24 @@ export function entryFallbackText(entry) {
 
 /** 多命中：列候选让人挑 */
 export function ambiguousText(result) {
-  const lines = [`「${result.query}」能对上 ${result.total} 个词条，说得再具体点？`]
+  const lines = [`「${result.query}」可匹配 ${result.total} 个词条，请补充更具体的名称。`]
   for (const entry of result.matches) lines.push(`· ${entry.title}（${categoryTitleOf(entry.category)}）`)
-  if (result.total > result.matches.length) lines.push(`……还有 ${result.total - result.matches.length} 个没列出来`)
-  lines.push("", `也可以发 ${CATALOG_CMD} 看完整词条表~`)
+  if (result.total > result.matches.length) lines.push(`……另有 ${result.total - result.matches.length} 个未列出`)
+  lines.push("", `亦可发送 ${CATALOG_CMD} 查看完整词条表。`)
   return lines.join("\n")
 }
 
 /** 完全没命中 */
 export function notFoundText(query) {
   return [
-    `没找到「${query}」这个词条。`,
-    `发 ${CATALOG_CMD} 或 #单人采集指令 看看能查什么~`,
+    `未找到「${query}」对应的词条。`,
+    `可发送 ${CATALOG_CMD} 或 #单人采集指令 查看可查询的内容。`,
   ].join("\n")
 }
 
 /** 空查询（只发了 `#路线`） */
 export function emptyQueryText() {
-  return ["想查哪条路线？", "例：#路线 丘丘人、#路线 霓裳花、#路线 -6", `全部入口与分类发 ${MENU_CMD}~`].join("\n")
+  return ["请指定要查询的路线。", "示例：#路线 丘丘人、#路线 霓裳花、#路线 -6", `全部入口与分类请发送 ${MENU_CMD}。`].join("\n")
 }
 
 /** `#锄地指令` 的文本版：五条入口 + 九个分类（菜单图挂了就发它） */

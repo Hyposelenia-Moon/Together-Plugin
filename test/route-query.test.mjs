@@ -168,7 +168,7 @@ check("图缺了要说出来，而不是假装有图", () => {
 check("候选列表、未命中、空查询各有各的说法", () => {
   const many = text.ambiguousText({ query: "花", total: 10, matches: [{ title: "霓裳花", category: "gather" }] })
   must(many.includes("10"), `应说明命中了多少条，实际：${many}`)
-  must(many.includes("还有 9 个没列出来"), `应说明没列全，实际：${many}`)
+  must(many.includes("另有 9 个未列出"), `应说明没列全，实际：${many}`)
   must(text.notFoundText("不存在的词条").includes("不存在的词条"), "未命中应回显查询词")
   must(text.emptyQueryText().includes("#路线"), "空查询应给出用法示例")
 })
@@ -302,7 +302,7 @@ await check("#路线 不带词条给引导，词条不存在回没找到", async
   const none = makeCtx()
   await route.query(none, "不存在的词条")
   must(none.sent.length === 1, "未命中应只回一条")
-  must(String(none.sent[0]).includes("没找到"), `应回没找到，实际：${String(none.sent[0]).slice(0, 40)}`)
+  must(String(none.sent[0]).includes("未找到"), `应回未找到，实际：${String(none.sent[0]).slice(0, 40)}`)
 })
 
 await check("「列表 / 全部」这类空泛词当没写词条处理", async () => {
