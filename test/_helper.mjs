@@ -17,7 +17,7 @@ export const testRoot = path.join(pluginRoot, "test")
  * 本机 bot 根（`<bot根>` 里有 `plugins/miao-plugin`）
  *
  * 独立 checkout（不在 `<bot根>/plugins/` 下）开发时靠 `TOGETHER_BOT_ROOT` 指定；
- * 没指定就是空串，UI 基线套件据此整套跳过（软依赖，不算失败）。
+ * 未指定时由插件推导目录，缺少外部资源时只跳过相应断言。
  * 必须在 import 插件代码**之前**写进环境变量——`components/constants.js` 求值时就会读。
  */
 export const botRootEnv = String(process.env.TOGETHER_BOT_ROOT ?? "").trim()

@@ -1,7 +1,7 @@
 name: CI v7
 
 # CI v7 = 单 job、十分钟内跑完的门禁：
-#   ① 全部套件 `node test/run.mjs`——缺 miao / bot 根的套件自己跳过，不算失败；
+#   ① 全部套件 `node test/run.mjs`——缺外部资源仅跳过对应断言，不算失败；
 #   ② 跳过数与通过数一并写进 Step Summary，避免「全绿但其实什么都没验」。
 #
 # 名字里的 v7 指官方 action 的主版本（checkout@v7 / setup-node@v7 走 node24 运行时），
@@ -76,7 +76,7 @@ jobs:
             echo "| 跳过 | ${skipped:-无} |"
             echo "| 失败 | ${failed:-无} |"
             echo ''
-            echo '> 跳过 = 缺前置（本仓库的 `ui-baseline` 套件需要真实 miao 资源，云端 runner 上必然跳过）。'
+            echo '> 缺外部资源时，跳过的断言见套件明细。'
             echo ''
             echo '<details><summary>失败摘要</summary>'
             echo ''

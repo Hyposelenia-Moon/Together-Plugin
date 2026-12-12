@@ -61,7 +61,7 @@ export class AppBase extends PluginBase {
    * 包一层错误处理
    *
    * 业务错误（ValidationError）只回一句话，不打堆栈；
-   * 其余异常记 error 日志并回一句「出错了」，避免群里刷屏。
+   * 其余异常记 error 日志并回固定提示，避免群里刷屏。
    */
   async safe(fn) {
     /** 发给别的 bot / 别人的消息一律不接（见 `forOther`），返回 false 让框架继续派发 */
@@ -70,11 +70,11 @@ export class AppBase extends PluginBase {
       return await fn()
     } catch (err) {
       if (err instanceof ValidationError) {
-        log("info", `[Together] ${err.message}`)
+        log("debug", `[Together] ${err.message}`)
         return this.reply(err.message)
       }
       log("error", `[Together] ${err?.stack ?? err}`)
-      return this.reply(`出错了：${err?.message ?? err}`)
+      return this.reply("这次没处理成功，请稍后再试。如果一直这样，请告诉机器人主人。")
     }
   }
 }

@@ -61,7 +61,7 @@ const HELP_DESC = {
   routeMenu: "路线查询的总菜单",
   routeSwitch: "切换本群路线查询开关",
   helpSelf: "查看本页帮助",
-  updateSelf: "更新本插件（转发给框架的 #更新）",
+  updateSelf: "更新本插件（仅主人）",
 }
 
 /**

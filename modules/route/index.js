@@ -96,7 +96,7 @@ async function imagesOrText(ctx, rels, fallbackText) {
   return reply(ctx, placeholder ? [placeholder, fallbackText] : fallbackText)
 }
 
-/** 群号，私聊直接拒绝（与联机/生日同口径：路线图是给群里发的） */
+/** 群号，私聊直接拒绝（与联机同口径：路线图是给群里发的） */
 function needGroup(ctx) {
   const gid = ctx.groupId
   if (!gid) throw new ValidationError(NEED_GROUP_TEXT)
@@ -127,7 +127,7 @@ export async function showBoard(ctx, e, key) {
   return renderOrFallback(ctx, e, TPL.routeBoard, data, BOARD_TEXT[key]?.() ?? `【${board.title}】${board.desc}`)
 }
 
-/** 群名：与联机/生日同口径（事件里取，取不到就是「本群」） */
+/** 群名：与联机同口径（事件里取，取不到就是「本群」） */
 const groupNameOf = e => String(e?.group_name ?? e?.group?.name ?? "").trim() || "本群"
 
 /**
