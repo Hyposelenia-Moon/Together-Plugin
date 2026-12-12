@@ -41,7 +41,10 @@ export class TogetherAdmin extends AppBase {
     const lines = [`本群「${title}」已${next ? "开启" : "关闭"}。`]
 
     /** 全局配置关着的时候，群开关开着也没用，得说清楚 */
-    if (next && !config?.[module]?.enabled) lines.push(`注意：全局配置里 ${module}.enabled 是关的，开了也不会响应。`)
+    if (next && !config[module].enabled) {
+      const label = module === "coop" ? "启用联机" : "启用路线查询"
+      lines.push(`请先在锅巴面板打开「${label}」，本群才能使用。`)
+    }
 
     /** 顺带把另外几个模块的当前状态列出来，省得一条条试 */
     const others = MODULES.filter(m => m !== module).map(m => {

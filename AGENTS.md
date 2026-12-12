@@ -1,7 +1,7 @@
 # Together-Plugin
 
 云崽插件：联机组队、路线查询。文档入口是 `docs/设计文档.md`（决策与约束），**改行为前先读它**；
-实现口径按主题拆在 `docs/` 下 7 册（架构 / 功能与命令 / 模块-联机 / 模块-路线查询 /
+实现口径按主题拆在 `docs/` 下的实现专题（架构 / 功能与命令 / 模块-联机 / 模块-路线查询 /
 模块-出图与风格 / 配置与锅巴 / 待办与规划），索引见设计文档开头。
 
 ## 硬约束
@@ -75,7 +75,7 @@
 - 实现在 `apps/update.js` + `modules/update/index.js`，**只转发**：造影子事件把 `msg` 换成 `#更新Together-Plugin`，调框架 `update` 类的 `update()`
 - 用 `Object.create(e)` 造影子事件，**不要直接改 `e.msg`**：改了之后同一条消息后面的插件看到的也是新消息，等于篡改事件
 - 正则必须整串匹配（`/^#联机更新$/`）：不锚定会接走 `#联机更新 强制`，反而挡掉框架自己的强制更新
-- **命令名不许以「更新」开头**（0.6.1 定，旧名 `#更新联机` 已废弃、不保留兼容）：MCSM-Plugin 的 `apps/restart.js` 用 `/^#(安?静)?(强制)?更新/` 做 `accept()` 前缀拦截，命中就 `return 'return'`，框架 `loader.js` 拿到后直接结束派发，后面的插件一个都看不到。`test/update-alias.test.mjs` 逐条守着「所有命令都不以 `#更新` 开头」
+- 命令名不能以「更新」开头，见 `docs/功能与命令.md` §4。
 - 优先级用 `UPDATE_PRIORITY = -201000`，**不能**跟模块命令共用 -200000：Atlas-Plugin 有一条 `^#(.+)$` 兜底规则（默认 10000），排在它后面就会「发出去没反应」
 - 目录不是 git 仓库时抛 `ValidationError` 回人话（框架自己的 `getPlugin()` 查不到 `.git` 是静默 `return false`，用户看不到任何反馈）
 
@@ -95,7 +95,7 @@
 - 出图成功 `return true`，回退文本 `return false`
 - 模板里**不能写 `{{* 注释 *}}`**（art-template 4.x 没有注释语法）
 - 模板里引用本插件资源用 `{{pluginRes}}`，引用 miao 用 `{{miaoPath}}`；**不要用 `resPath`**，框架的 `dealTpl()` 会把它覆盖成 `./resources/`
-- `sys.scale` 必须是**字符串** `style=transform:scale(x)`（照 miao `Cfg.scale()`）：传数字会展开成非法属性，缩放静默失效
+- `renderScale` 由模板设置 zoom，禁止叠加 transform:scale
 - `templateData(tpl, data)` 里业务数据**覆盖**公共默认值（`{ ...commonData(), ...data, sys }`）
 
 ### 路线模块的两条发图路径
@@ -146,6 +146,6 @@ node test/run.mjs
 - 临时产物只写 `test/.test-tmp/`，跑套件不许在仓库里留下 `config/config.yaml` 或 `data/` 下的文件
 - 新增回归前，先临时还原被修的代码确认它会转红，再恢复
 - **`modules/route/index.js` 要动态 import**：它 import 了 `components/base.js`，后者在模块求值时就抓 `globalThis.plugin`。套件必须先 `installFrameworkStubs()` 再 `await import(...)`，否则报「找不到框架的 plugin 基类」
-- **套件要能在两种目录里跑出同样结果**：独立 checkout（`D:\文件\...`，没有兄弟插件）与部署目录（`<bot根>/plugins/Together-Plugin`，旁边就是真实 miao）。凡是会 `import("../../miao-plugin/...")` 的代码，必须把加载器做成可注入（见 `gameNameOf` 的 `loadPlayer`），否则在部署目录会真的把 miao 加载进来 —— 断言可能全过，但进程不退出（miao 的模块持有句柄），表现为「套件超时被杀」
+- **套件要能在两种目录里跑出同样结果**：独立 checkout（`<工作目录>`，没有兄弟插件）与部署目录（`<bot根>/plugins/Together-Plugin`，旁边就是真实 miao）。凡是会 `import("../../miao-plugin/...")` 的代码，必须把加载器做成可注入（见 `gameNameOf` 的 `loadPlayer`），否则在部署目录会真的把 miao 加载进来 —— 断言可能全过，但进程不退出（miao 的模块持有句柄），表现为「套件超时被杀」
 - **`yaml` / `art-template` 由宿主提供，插件目录不声明依赖**：`components/config.js`、`guoba/index.js` 与两个套件直接 `import`，在 bot 里靠 bot 根解析；独立 checkout 与 CI 靠 `npm install --no-save` 临时装（不写 `package.json`、不生成锁文件）。**改 CI 时别删掉装依赖那一步**，否则 4 个套件会在 import 阶段 `ERR_MODULE_NOT_FOUND`
 - 细节见 `test/README.md`

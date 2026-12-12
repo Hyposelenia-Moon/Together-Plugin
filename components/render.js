@@ -46,7 +46,7 @@ export const hasTpl = tpl => fs.existsSync(tplFile(tpl))
  * 主题版式（`resources/common/theme/base.css`）是 `width:fit-content; min-width:780px`，
  * Meta 用 `body{zoom:1.5}` 把它放大到 1170px 出图；本插件照抄同一档。
  *
- * **只有这一种缩放**（0.5.2 起）：五个模板全走 `zoom`，不再有 miao 页那套
+ * **只有这一种缩放**（0.5.2 起）：四个模板全走 `zoom`，不再有 miao 页那套
  * `transform:scale()` + `TPL_SCALE` 分档。两者混用会叠加，见 `docs/模块-出图与风格.md`。
  */
 export const RENDER_SCALE = 1.5
@@ -69,11 +69,11 @@ const toUrl = file => {
  * **UI 口径（0.5.2 起）**：全部模板 link `resources/common/theme/` 的
  * `base.css` + `components.css`（照抄 Meta-Plugin），页面骨架固定为
  * `.page.page--elem > .page-inner > .card head-card / body-card / foot-card`。
- * miao 只贡献三样东西：字体文件、元素底图、立绘与头像，**不再 link 它的样式表**。
+ * miao 提供字体和元素底图，**不再 link 它的样式表**。
  */
 export const commonData = () => {
   const miaoDir = miaoResDir()
-  const miaoReady = Boolean(toUrl(path.join(miaoDir, "common", "common.css")))
+  const fonts = fontUrls()
   /**
    * 主题样式表：`resources/common/theme/` 下的 `base.css` + `components.css`，
    * 照抄 Meta-Plugin 的同名两份（2026-12-06 用户定：所有 UI 以 `#meta帮助` 为准）。
@@ -85,7 +85,7 @@ export const commonData = () => {
   return {
     pluginRes: `${pathToFileURL(pluginRoot).href}/resources/`,
     miaoPath: `${pathToFileURL(miaoDir).href}/`,
-    miaoReady,
+    miaoReady: Boolean(elemBg && fonts.fontBody && fonts.fontNumber),
     /** 两份主题样式表（所有模板都 link 它们） */
     themeBaseCss,
     themeComponentsCss,
@@ -95,13 +95,13 @@ export const commonData = () => {
     themeArt: `--page-art: ${elemBg ? `url("${elemBg}")` : "none"};`,
     /** `body{zoom}`（照 `#meta帮助` 的 1.5，见 `RENDER_SCALE`） */
     renderScale: RENDER_SCALE,
-    /** 整页元素底（§11.6.2）：联机 / 周报 / 路线固定 hydro，贺卡按角色元素覆盖 */
+    /** 整页元素底（§11.6.2）：联机与路线固定 hydro */
     elem: DEFAULT_ELEM,
     elemBg,
     version: pluginVersion,
     yunzaiName,
     yunzaiVersion,
-    ...fontUrls(),
+    ...fonts,
   }
 }
 
@@ -250,6 +250,22 @@ export async function renderOrFallback(ctx, e, tpl, makeData, text, { via = null
     await send(ctx, text, via)
   } catch (err) {
     log("error", `[Together][render] 文本兜底也发不出去（${tpl}）：${String(err?.message ?? err)}`)
+  }
+  return false
+}
+
+/** 仅发送图片。返回值用于确认是否扣次，命令被接管后仍应向框架返回 true。 */
+export async function renderImageOnly(ctx, e, tpl, makeData) {
+  try {
+    const img = await renderImage(ctx, e, tpl, makeData())
+    if (img && img !== true && await send(ctx, [img])) return true
+  } catch (err) {
+    log("error", "[Together][render] 图片发送失败", err)
+  }
+  try {
+    await send(ctx, "图片没发出来，请稍后再试。")
+  } catch (err) {
+    log("error", "[Together][render] 失败提示未送达", err)
   }
   return false
 }
