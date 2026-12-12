@@ -2,7 +2,7 @@
 
 云崽（Yunzai-Bot / TRSS-Yunzai）插件：**联机组队 · 路线查询**。
 
-当前版本 **0.9.0**：联机组队与路线查询两个模块。
+当前版本 **0.9.1**：联机组队与路线查询两个模块。抽卡模块已立项为 0.10.0，当前只有离线概率模型（`modules/gacha/`），**未开放任何抽卡命令**。
 路线图的图片资产还在补，**现在查到词条会回同源文本**（见[路线查询](#路线查询)）。
 
 ## 安装
@@ -93,13 +93,12 @@ apps/                   命令入口（coop / route / help / admin / update）
 components/             配置、常量、渲染、字体、版本、日志、JSON 读写、群级开关
 modules/coop/           联机业务：状态机、数据读写、统计、列表图数据、文案
 modules/route/          路线业务：词条表、五级降级匹配、文案（唯一无状态模块，不落盘）
-
+modules/gacha/          抽卡离线模型：概率、预算、十连（未挂载，无 app / 命令 / 数据）
 modules/update/         更新转发：换插件名后交给框架，不实现更新
 defSet/config.yaml      锅巴配置模板
 guoba.support.js        锅巴接入入口 → guoba/
 resources/coop/         组队列表图模板
 resources/route/        静态路线图（不经浏览器渲染）
-
 resources/common/       兜底样式（miao 不在场时才用）
 resources/help/         帮助图模板与文案（命令清单的唯一来源在 components/constants.js）
 docs/                   设计文档与 7 册专题文档，入口是 docs/设计文档.md
@@ -118,6 +117,7 @@ test/                   回归套件，见 test/README.md
 | 出图风格与模板规范 | [docs/模块-出图与风格.md](docs/模块-出图与风格.md) |
 | 配置项与锅巴面板 | [docs/配置与锅巴.md](docs/配置与锅巴.md) |
 | 还没做什么 | [docs/待办与规划.md](docs/待办与规划.md) |
+| 抽卡（下一版，未开放） | [docs/模块-抽卡设计.md](docs/模块-抽卡设计.md) |
 | 维护者约束 | [AGENTS.md](AGENTS.md) |
 
 ## 测试

@@ -37,14 +37,14 @@ npm install --no-save --no-audit --no-fund "yaml@^2.9.1" "art-template@^4.13.2"
 
 云端没有 bot 根、也没有本机那两条 Junction，不装就会在 import 阶段 `ERR_MODULE_NOT_FOUND`，表现为「7 个套件秒失败、日志里只有 exit code 1」。`--no-save` 保证装完 `git status` 仍干净、也不生成 `package-lock.json`。
 
-## 当前套件（0.9.0）
+## 当前套件（0.9.1）
 
 | 套件 | 验什么 |
 | --- | --- |
 | `config.test.mjs` | 配置三层：`defSet/config.yaml` 占位符、`config/config.yaml.example` 参考值、`components/config.js` 的 `DEFAULTS` 三者键与值必须一致；`yamlValue` 的转义、数值范围、坏值回退、`reloadConfig` 原地改写 |
 | `guoba-schema.test.mjs` | 锅巴面板：schema 字段与 `CONFIG_FIELDS` 一一对应、分组头在最前、数值 min/max 与 `FIELD_RANGES` 一致；`getConfigData` / `setConfigData` 的读写与**保存失败时一个字节都不写** |
 | `render-template.test.mjs` | 编译并渲染四个模板，检查帮助分组与命令、队伍与成员、空状态及共享主题 |
-| `ui-baseline.test.mjs` | 模板 style 不硬编码颜色，本地主题摘要、miao 字体与 hydro 底图、Meta 两份主题文件的摘要 |
+| `ui-baseline.test.mjs` | 模板 style 不硬编码颜色，本地主题摘要、miao 字体与 hydro 底图、Meta 两份主题文件的摘要；摘要变红表示需要复核，不等于本插件出错 |
 | `replies.test.mjs` | 参数提示、异常脱敏、群开关、两人联机流程、仅图片出口 |
 | `gacha-model.test.mjs` | 下一版的离线模型和验收样例，不向机器人注册任何规则 |
 | `smoke-imports.test.mjs` | 入口：`index.js` 导出的五个 app 能被 `new`、rule 与命令清单一一对应、`#组队结束/解散` 排在 `#组队` 之前、`#路线` 与 `#路线开关` 各走各的、更新别名排在 Atlas 兜底之前、出图成功 `return true` / 回退文本 `return false`、task 的 `fnc` 是函数 |
